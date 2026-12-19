@@ -676,7 +676,6 @@
       const explanationInstruction = includeExplanation
         ? 'BẮT BUỘC viết trường "explanation" CHI TIẾT, RÕ RÀNG, CHUẨN XÁC cho MỌI câu hỏi ở Phần I, Phần II (giải thích từng ý a/b/c/d tại sao Đúng/Sai) và Phần III (nêu rõ công thức & từng bước tính), bám sát tài liệu/nguồn uy tín.'
         : 'Có thể ghi ngắn gọn lời giải vào trường "explanation".';
-          : '');
       const matrixNoteContext = customMatrixNote
         ? `\nYÊU CẦU ĐIỀU CHỈNH MA TRẬN BỔ SUNG CỦA GIÁO VIÊN:\n${customMatrixNote}\n`
         : '';
@@ -1341,17 +1340,317 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
       showToast('Đã xuất file Excel Ma trận chuẩn CV 7991!', 'success');
     }
 
+    function buildShareableOnlineUrl(sourceIdx = activeSourceIndex) {
+      const ex = parallelExams[sourceIdx] || parallelExams[0];
+      if (!ex) return `${location.origin}${location.pathname}`;
+      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(ex))));
+      return `${location.origin}${location.pathname}#exam=${payload}`;
+    }
+
+    function copyShareableLink(sourceIdx = activeSourceIndex) {
+      const link = buildShareableOnlineUrl(sourceIdx);
+      const ta = document.createElement('textarea');
+      ta.value = link; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      showToast(`Đã copy Link Web Thi gửi học sinh cho ${parallelExams[sourceIdx]?.label || 'Đề ' + (sourceIdx + 1)}!`, 'success');
+    }
+
+    function onWarriorCodeChange(val) {
+      activeCode = String(val || activeCode);
+      renderWarriorExam();
+    }
+
+    function renderWarriorExam() {
+      const body = document.getElementById('warriorExamBody');
+      if (!body) return;
+      const v = examVariants[activeCode] || parallelExams[activeSourceIndex];
+      if (!v) { body.innerHTML = '<div class="text-xs text-slate-500">Chưa có đề thi.</div>'; return; }
+      const letters = ['A', 'B', 'C', 'D'];
+      const p1 = (v.part1 || []).map((q, i) => `
+        <div class="p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="text-xs font-extrabold text-slate-900">Câu ${i + 1}: ${escapeHtml(q.question)}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            ${(q.options || []).map((opt, oi) => `
+              <label class="flex items-start gap-2 p-2 rounded-lg border border-slate-200 hover:bg-sky-50 cursor-pointer text-xs">
+                <input type="radio" name="w_p1_${i}" value="${oi}" class="mt-0.5 accent-ocean-600" />
+                <span><b>${letters[oi]}.</b> ${escapeHtml(stripOptionPrefix(opt))}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      const p2 = (v.part2 || []).map((q, i) => {
+        const hasTable = q.table && Array.isArray(q.table.headers) && q.table.headers.length > 0 && Array.isArray(q.table.rows) && q.table.rows.length > 0;
+        const tbl = hasTable ? `<div class="overflow-x-auto"><table class="w-full border-collapse text-xs my-2"><thead><tr>${q.table.headers.map(h => `<th class="border border-slate-300 bg-slate-100 px-2 py-1">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${q.table.rows.map(r => `<tr>${r.map(c => `<td class="border border-slate-300 px-2 py-1 text-center">${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+        const passage = q.passage ? `<div class="p-2.5 rounded-lg bg-slate-50 border-l-4 border-ocean-500 text-xs italic text-slate-700">${escapeHtml(q.passage)}</div>` : '';
+        return `
+          <div class="p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="text-xs font-extrabold text-slate-900">Câu ${i + 1}: ${escapeHtml(q.stem)}</div>
+            ${passage}${tbl}
+            ${(hasTable && q.source) ? `<div class="text-[11px] italic text-right text-slate-500">(Nguồn: ${escapeHtml(q.source)})</div>` : ''}
+            <div class="space-y-1.5">
+              ${(q.items || []).map((it, ii) => `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 text-xs">
+                  <span class="flex-1"><b>${['a','b','c','d'][ii]})</b> ${escapeHtml(it.text)}</span>
+                  <div class="flex items-center gap-3 font-bold">
+                    <label class="cursor-pointer"><input type="radio" name="w_p2_${i}_${ii}" value="true" class="accent-emerald-600 mr-1" />Đúng</label>
+                    <label class="cursor-pointer"><input type="radio" name="w_p2_${i}_${ii}" value="false" class="accent-rose-600 mr-1" />Sai</label>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      }).join('');
+
+      const p3 = (v.part3 || []).map((q, i) => `
+        <div class="p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="text-xs font-extrabold text-slate-900">Câu ${i + 1}: ${escapeHtml(q.question)}</div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="w_p3_${i}" placeholder="Nhập đáp án số..." class="w-40 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold" />
+            <span class="text-xs text-slate-500 font-semibold">${escapeHtml(q.unit || '')}</span>
+          </div>
+        </div>
+      `).join('');
+
+      body.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h3 class="text-sm font-black text-slate-900">PHÒNG THI THỬ CHIẾN BINH • MÃ ĐỀ ${activeCode}</h3>
+          <span class="text-[11px] font-bold text-slate-500">${escapeHtml(v.label || '')}</span>
+        </div>
+        ${p1 ? `<div class="space-y-2"><div class="text-xs font-black text-ocean-800 uppercase">PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn</div>${p1}</div>` : ''}
+        ${p2 ? `<div class="space-y-2"><div class="text-xs font-black text-emerald-800 uppercase">PHẦN II. Câu trắc nghiệm đúng sai</div>${p2}</div>` : ''}
+        ${p3 ? `<div class="space-y-2"><div class="text-xs font-black text-amber-800 uppercase">PHẦN III. Câu trắc nghiệm trả lời ngắn</div>${p3}</div>` : ''}
+      `;
+    }
+
+    window.renderAllTeacherViews = function renderAllTeacherViews() {
+      const exam = parallelExams[activeSourceIndex];
+      if (!exam) return;
+      updateParallelSelectors();
+      renderCodePills();
+      const variant = examVariants[activeCode] || exam;
+
+      // Tab 1: Đề thi chuẩn A4
+      const paperEl = document.getElementById('tabContent-paper');
+      if (paperEl) {
+        paperEl.innerHTML = `<div class="paper-a4 bg-white rounded-xl border border-slate-200 shadow-sm p-6 sm:p-10 mx-auto max-w-[210mm]">${buildStandardPaperHTML(variant, activeCode)}</div>`;
+      }
+
+      // Tab 2: Bảng đáp án & Quy đổi
+      const ansEl = document.getElementById('tabContent-answer');
+      if (ansEl) {
+        const codes = getActiveCodesList(activeSourceIndex);
+        const p1Rows = (variant.part1 || []).map((q, i) => `
+          <div class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-center text-xs font-bold">
+            <span class="text-slate-500">${i + 1}:</span> <span class="text-ocean-700">${['A','B','C','D'][q.answer] || 'A'}</span>
+          </div>
+        `).join('');
+        const p2Rows = (variant.part2 || []).map((q, i) => `
+          <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+            <b>Câu ${i + 1}:</b> ${(q.items || []).map((it, ii) => `<span class="mr-2">${['a','b','c','d'][ii]}) <b class="${it.answer ? 'text-emerald-700' : 'text-rose-700'}">${it.answer ? 'Đ' : 'S'}</b></span>`).join('')}
+          </div>
+        `).join('');
+        const p3Rows = (variant.part3 || []).map((q, i) => `
+          <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+            <b>Câu ${i + 1}:</b> <span class="font-extrabold text-amber-700">${escapeHtml(q.answer)}</span> ${escapeHtml(q.unit || '')}
+          </div>
+        `).join('');
+        ansEl.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <h3 class="text-sm font-black text-slate-900">BẢNG ĐÁP ÁN MÃ ĐỀ ${activeCode} (${codes.length} mã)</h3>
+            </div>
+            <div><div class="text-xs font-extrabold text-ocean-800 mb-2">Phần I (0,25 điểm / câu)</div><div class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">${p1Rows}</div></div>
+            <div><div class="text-xs font-extrabold text-emerald-800 mb-2">Phần II (Đúng/Sai - tối đa 1,0 điểm / câu)</div><div class="space-y-1.5">${p2Rows}</div></div>
+            <div><div class="text-xs font-extrabold text-amber-800 mb-2">Phần III (Trả lời ngắn)</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${p3Rows}</div></div>
+          </div>
+        `;
+      }
+
+      // Tab 3: Ma trận & Đặc tả (CV 7991)
+      const matEl = document.getElementById('tabContent-matrix');
+      if (matEl) {
+        const sumCol = k => customMatrixRows.reduce((a, r) => a + (parseInt(r[k], 10) || 0), 0);
+        matEl.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-black text-slate-900">MA TRẬN &amp; ĐẶC TẢ CHUẨN CÔNG VĂN 7991</h3>
+              <div class="flex flex-wrap gap-1.5">
+                <label class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer">
+                  <i class="fa-solid fa-upload mr-1"></i>Tải Ma trận
+                  <input type="file" class="hidden" onchange="handleMatrixFileUpload(this.files)" />
+                </label>
+                <button onclick="addMatrixRow()" class="px-2.5 py-1.5 rounded-lg bg-ocean-50 text-ocean-800 border border-ocean-200 text-[11px] font-bold">+ Thêm chủ đề</button>
+                <button onclick="syncMatrixToCounts()" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold">Đồng bộ số câu</button>
+                <button onclick="exportMatrixExcel7991()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">Xuất Excel 7991</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-[11px]">
+                <thead>
+                  <tr class="bg-slate-100">
+                    <th class="border border-slate-300 px-2 py-1 text-left" rowspan="2">Chủ đề / Nội dung</th>
+                    <th class="border border-slate-300 px-2 py-1" colspan="3">Phần I</th>
+                    <th class="border border-slate-300 px-2 py-1" colspan="3">Phần II (ý)</th>
+                    <th class="border border-slate-300 px-2 py-1" colspan="3">Phần III</th>
+                    <th class="border border-slate-300 px-1 py-1" rowspan="2">Xóa</th>
+                  </tr>
+                  <tr class="bg-slate-50">
+                    ${['NB','TH','VD','NB','TH','VD','NB','TH','VD'].map(l => `<th class="border border-slate-300 px-1 py-0.5">${l}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${customMatrixRows.map((r, ri) => `
+                    <tr>
+                      <td class="border border-slate-300 p-1"><input type="text" value="${escapeHtml(r.topic)}" onchange="customMatrixRows[${ri}].topic=this.value" class="w-full px-1 py-0.5 rounded border border-transparent hover:border-slate-300" /></td>
+                      ${['p1_nb','p1_th','p1_vd','p2_nb','p2_th','p2_vd','p3_nb','p3_th','p3_vd'].map(k => `<td class="border border-slate-300 p-0.5"><input type="number" min="0" value="${r[k]}" onchange="customMatrixRows[${ri}].${k}=parseInt(this.value,10)||0;renderAllTeacherViews()" class="w-10 text-center font-bold" /></td>`).join('')}
+                      <td class="border border-slate-300 text-center"><button onclick="customMatrixRows.splice(${ri},1);renderAllTeacherViews()" class="text-rose-500 font-bold">×</button></td>
+                    </tr>
+                  `).join('')}
+                  <tr class="bg-slate-100 font-extrabold">
+                    <td class="border border-slate-300 px-2 py-1">TỔNG CỘNG (Số câu / ý)</td>
+                    ${['p1_nb','p1_th','p1_vd','p2_nb','p2_th','p2_vd','p3_nb','p3_th','p3_vd'].map(k => `<td class="border border-slate-300 text-center">${sumCol(k)}</td>`).join('')}
+                    <td class="border border-slate-300"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Gõ điều chỉnh / Ghi chú thêm cho Ma trận &amp; Đề kiểm tra:</label>
+              <textarea rows="2" onchange="customMatrixNote=this.value" placeholder="VD: Tăng cường câu hỏi biểu đồ ở chủ đề Dân số..." class="w-full rounded-xl border border-slate-300 p-2 text-xs">${escapeHtml(customMatrixNote)}</textarea>
+            </div>
+          </div>
+        `;
+      }
+
+      // Tab 4: Thi Online & Thu điểm
+      const onlineEl = document.getElementById('tabContent-online');
+      if (onlineEl) {
+        const mergedUrl = buildAllSourcesMergedUrl();
+        const rows = onlineSubmissionsList.map((s, i) => `
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 px-2">${i + 1}</td>
+            <td class="py-1.5 px-2 font-bold">${escapeHtml(s.HoTen || '')}</td>
+            <td class="py-1.5 px-2">${escapeHtml(s.Lop || '')}</td>
+            <td class="py-1.5 px-2">${escapeHtml(s.MaDe || '')}</td>
+            <td class="py-1.5 px-2 font-black text-ocean-700">${escapeHtml(s.Diem || '')}</td>
+            <td class="py-1.5 px-2">${escapeHtml(s.TrangThai || 'Hợp lệ')}</td>
+          </tr>
+        `).join('');
+        onlineEl.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="switchMainMode('warrior')" class="px-3 py-1.5 rounded-xl bg-ocean-600 text-white text-xs font-extrabold"><i class="fa-solid fa-play mr-1"></i>Mở thử Web Thi</button>
+              <button onclick="downloadStandaloneOnlineExamHTML()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold"><i class="fa-solid fa-download mr-1"></i>Tải file Web Thi (.HTML)</button>
+              <button onclick="copyAllSourcesMergedLink()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold"><i class="fa-solid fa-layer-group mr-1"></i>Copy 1 Link Gộp Tất Cả Nguồn</button>
+              <button onclick="exportOnlineGradebookExcel()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-900 text-xs font-extrabold"><i class="fa-solid fa-file-excel mr-1"></i>Xuất Bảng Điểm Lớp</button>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+              <div class="font-extrabold text-slate-800">Link Gộp Tất Cả Nguồn (Phát ngẫu nhiên):</div>
+              <div class="flex gap-2">
+                <input type="text" readonly value="${escapeHtml(mergedUrl)}" class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-mono" />
+                <button onclick="copyAllSourcesMergedLink()" class="px-3 py-1 rounded-lg bg-ocean-600 text-white font-bold">Copy</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+                <div class="font-extrabold text-emerald-900">Thu điểm tự động về Google Sheet (Webhook)</div>
+                <input type="text" value="${escapeHtml(onlineExamConfig.webhookUrl)}" onchange="saveOnlineWebhookConfig(this.value)" placeholder="Dán URL Google Apps Script Web App..." class="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px]" />
+                <button onclick="copyWebhookAppsScript()" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold text-[11px]">Copy mã Apps Script (doPost)</button>
+              </div>
+              <div class="p-3 rounded-xl bg-sky-50/60 border border-sky-200 space-y-2">
+                <div class="font-extrabold text-sky-900">Thu &amp; Nhập điểm tự động từ Zalo (GEO-RES-...)</div>
+                <textarea id="bulkZaloScoresInput" rows="2" placeholder="Dán tin nhắn chứa mã GEO-RES-..." class="w-full rounded-lg border border-sky-300 bg-white p-2 text-[11px]"></textarea>
+                <button onclick="parseZaloSubmissions()" class="px-2.5 py-1 rounded-lg bg-ocean-600 text-white font-bold text-[11px]">Tự Động Lọc &amp; Ghi Vào Bảng Điểm</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-900 text-white">
+                  <tr><th class="py-2 px-2">STT</th><th class="py-2 px-2">Họ và tên</th><th class="py-2 px-2">Lớp</th><th class="py-2 px-2">Mã đề</th><th class="py-2 px-2">Điểm</th><th class="py-2 px-2">Trạng thái</th></tr>
+                </thead>
+                <tbody>${rows || '<tr><td colspan="6" class="text-center py-4 text-slate-400 italic">Chưa có bài nộp nào.</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // Tab 5: Sửa đề trực tiếp
+      const edEl = document.getElementById('tabContent-editor');
+      if (edEl) {
+        const p1Ed = (exam.part1 || []).map((q, i) => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+            <div class="font-bold">Phần I - Câu ${i + 1}</div>
+            <textarea rows="2" onchange="parallelExams[activeSourceIndex].part1[${i}].question=this.value" class="w-full rounded border border-slate-300 p-1.5">${escapeHtml(q.question)}</textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${(q.options || []).map((o, oi) => `<input type="text" value="${escapeHtml(stripOptionPrefix(o))}" onchange="parallelExams[activeSourceIndex].part1[${i}].options[${oi}]=this.value" class="rounded border border-slate-300 px-2 py-1" />`).join('')}
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold">Đáp án đúng:</span>
+              <select onchange="parallelExams[activeSourceIndex].part1[${i}].answer=parseInt(this.value,10)" class="rounded border border-slate-300 px-2 py-0.5 font-bold">
+                ${['A','B','C','D'].map((l, oi) => `<option value="${oi}" ${q.answer === oi ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        `).join('');
+        edEl.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-black text-slate-900">SỬA ĐỀ TRỰC TIẾP</h3>
+              <button onclick="saveEditedExam()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Lưu &amp; Trộn lại Mã đề</button>
+            </div>
+            <div class="space-y-2 max-h-[520px] overflow-y-auto pr-1">${p1Ed}</div>
+          </div>
+        `;
+      }
+
+      // Tab 6: Kho Lớp & Đám mây
+      const vaultEl = document.getElementById('tabContent-vault');
+      if (vaultEl) {
+        const itemsHtml = savedClassesVault.map((it, idx) => `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div><div class="font-extrabold text-slate-900">${escapeHtml(it.label || 'Đề đã lưu')}</div><div class="text-[10px] text-slate-500">${escapeHtml(it.savedAt || '')}</div></div>
+            <div class="flex gap-1.5">
+              <button onclick="loadVaultItem(${idx})" class="px-2.5 py-1 rounded-lg bg-ocean-600 text-white font-bold">Mở lại</button>
+              <button onclick="copyVaultItemLink(${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Copy Link</button>
+              <button onclick="savedClassesVault.splice(${idx},1);persistVaultToBrowser();renderAllTeacherViews();" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold">Xóa</button>
+            </div>
+          </div>
+        `).join('');
+        vaultEl.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-black text-slate-900">KHO LỚP HỌC &amp; ĐÁM MÂY ĐA GIÁO VIÊN</h3>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="saveCurrentExamsToVault(false)" class="px-2.5 py-1.5 rounded-lg bg-ocean-600 text-white text-[11px] font-bold">Lưu đề hiện tại</button>
+                <button onclick="exportWorkspaceBackupJSON()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold">Xuất .JSON</button>
+                <label class="px-2.5 py-1.5 rounded-lg bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer">Nhập .JSON<input type="file" accept=".json" class="hidden" onchange="importWorkspaceBackupJSON(this.files)" /></label>
+              </div>
+            </div>
+            <div class="space-y-2">${itemsHtml || '<div class="text-xs text-slate-400 italic">Chưa có đề nào trong Kho.</div>'}</div>
+            <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2 text-xs">
+              <div class="font-extrabold text-indigo-900">Đồng bộ Đám mây Đa Giáo Viên (Google Sheet)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="cloudTeacherCodeInput" type="text" value="${escapeHtml(cloudSyncConfig.teacherCode)}" onchange="saveCloudSyncConfig()" placeholder="Mã Giáo viên (VD: gv_hoa)" class="rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5" />
+                <input id="cloudEndpointUrlInput" type="text" value="${escapeHtml(cloudSyncConfig.endpointUrl)}" onchange="saveCloudSyncConfig()" placeholder="URL Google Apps Script..." class="rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5" />
+              </div>
+              <div class="flex gap-2">
+                <button onclick="pushWorkspaceToCloud()" class="px-3 py-1 rounded-lg bg-indigo-600 text-white font-bold">Đẩy lên Đám mây</button>
+                <button onclick="pullWorkspaceFromCloud()" class="px-3 py-1 rounded-lg bg-white border border-indigo-300 text-indigo-800 font-bold">Tải từ Đám mây</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    };
+
     // ====== BOOTSTRAP ======
     window.addEventListener('DOMContentLoaded', () => {
       const keyInput = document.getElementById('geminiApiKeyInput');
       if (keyInput && customGeminiApiKey) keyInput.value = customGeminiApiKey;
       updateTotalCodesBadge();
 
-      // Tự động nhận diện & phát ngẫu nhiên mã đề khi học sinh mở Link Gộp (#examPool=...) hoặc Link Đơn (#exam=...)
-      const hash = location.hash || '';
-      if (hash.startsWith('#examPool=')) {
-        try {
-          const decoded = decodeURIComponent(escape(atob(hash.slice('#examPool='.length))));
       // Tự động nhận diện & mở cổng nhập Họ tên / Lớp khi học sinh truy cập Link Gộp (#examPool=...) hoặc Link Đơn (#exam=...)
       const hash = location.hash || '';
       if (hash.startsWith('#examPool=')) {
