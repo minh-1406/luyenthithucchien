@@ -196,8 +196,28 @@
           <details class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
             <summary class="font-semibold text-slate-700 cursor-pointer">⚙️ Chỉnh tiêu đề hành chính đề thi</summary>
             <div class="pt-2 space-y-2">
-              <input id="adminSchoolInput" type="text" placeholder="Sở GD&ĐT / Trường THPT..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
-              <input id="adminExamTitleInput" type="text" placeholder="ĐỀ KIỂM TRA ĐỊNH KÌ MÔN ĐỊA LÍ" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Sở GD&ĐT:</label>
+                <input id="adminDeptInput" type="text" oninput="renderAllTeacherViews()" placeholder="SỞ GD&ĐT ........................" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Trường:</label>
+                <input id="adminSchoolInput" type="text" oninput="renderAllTeacherViews()" placeholder="TRƯỜNG THPT ........................" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Tên đề kiểm tra:</label>
+                <input id="adminExamTitleInput" type="text" oninput="renderAllTeacherViews()" placeholder="ĐỀ KIỂM TRA ĐỊNH KÌ" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Môn thi:</label>
+                  <input id="adminSubjectInput" type="text" oninput="renderAllTeacherViews()" placeholder="MÔN: ĐỊA LÍ" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Năm học:</label>
+                  <input id="adminYearInput" type="text" oninput="renderAllTeacherViews()" placeholder="NĂM HỌC 2025 - 2026" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" />
+                </div>
+              </div>
             </div>
           </details>
 
@@ -417,66 +437,167 @@
     }
 
     function createDefaultExam(sourceName, startCode, codeCount) {
+      const p1Count = Math.max(0, Number(document.getElementById('p1CountInput')?.value ?? 18));
+      const p2Count = Math.max(0, Number(document.getElementById('p2CountInput')?.value ?? 4));
+      const p3Count = Math.max(0, Number(document.getElementById('p3CountInput')?.value ?? 6));
+      const deptInput = (document.getElementById('adminDeptInput')?.value || '').trim();
+      const schoolInput = (document.getElementById('adminSchoolInput')?.value || '').trim();
+      const titleInput = (document.getElementById('adminExamTitleInput')?.value || '').trim();
+      const subjectInput = (document.getElementById('adminSubjectInput')?.value || '').trim();
+      const yearInput = (document.getElementById('adminYearInput')?.value || '').trim();
+      const topicText = (document.getElementById('topicInput')?.value || 'Địa lí Việt Nam').trim();
+
+      const p1Pool = [
+        {
+          q: 'Nước ta có nền nhiệt độ cao, trung bình năm trên 20°C (trừ vùng núi cao) chủ yếu do',
+          options: [
+            'nằm hoàn toàn trong vùng nội chí tuyến Bắc bán cầu.',
+            'chịu ảnh hưởng sâu sắc của biển Đông rộng lớn.',
+            'địa hình chủ yếu là đồi núi thấp dưới 1000 m.',
+            'hoạt động thường xuyên của các loại gió mùa.'
+          ],
+          ans: 0,
+          explanation: 'Nằm trong vùng nội chí tuyến bán cầu Bắc nên nước ta nhận được lượng bức xạ Mặt Trời lớn, góc nhập xạ cao quanh năm.'
+        },
+        {
+          q: 'Vùng có mật độ dân số cao nhất cả nước ta hiện nay là',
+          options: [
+            'Đồng bằng sông Hồng.',
+            'Đồng bằng sông Cửu Long.',
+            'Đông Nam Bộ.',
+            'Bắc Trung Bộ.'
+          ],
+          ans: 0,
+          explanation: 'Đồng bằng sông Hồng có lịch sử khai thác lãnh thổ lâu đời, đất phù sa màu mỡ, kinh tế phát triển nên mật độ dân số cao nhất cả nước.'
+        },
+        {
+          q: 'Biện pháp quan trọng nhất để bảo vệ rừng đặc dụng ở nước ta là',
+          options: [
+            'bảo vệ cảnh quan, đa dạng sinh vật ở các vườn quốc gia.',
+            'giao đất giao rừng cho người dân địa phương.',
+            'đẩy mạnh trồng rừng nguyên liệu giấy ở vùng đồi núi.',
+            'tăng cường khai thác gỗ hợp lý theo chu kỳ.'
+          ],
+          ans: 0,
+          explanation: 'Rừng đặc dụng nhằm mục đích bảo tồn thiên nhiên, nguồn gen và đa dạng sinh học nên biện pháp trọng tâm là bảo vệ cảnh quan và hệ sinh thái vườn quốc gia.'
+        },
+        {
+          q: 'Nhân tố tự nhiên nào sau đây làm cho sông ngòi nước ta có chế độ nước theo mùa rõ rệt?',
+          options: [
+            'Chế độ mưa mùa của khí hậu.',
+            'Địa hình phần lớn là đồi núi thấp.',
+            'Lớp phủ thực vật đang được phục hồi.',
+            'Lãnh thổ kéo dài theo chiều Bắc - Nam.'
+          ],
+          ans: 0,
+          explanation: 'Sông ngòi nước ta chủ yếu nhận nước từ mưa nên nhịp điệu dòng chảy phụ thuộc trực tiếp vào chế độ mưa mùa.'
+        },
+        {
+          q: 'Đặc điểm nổi bật của quá trình đô thị hóa ở nước ta hiện nay là',
+          options: [
+            'tỉ lệ dân thành thị tăng nhưng vẫn còn thấp so với thế giới.',
+            'phân bố đô thị đồng đều giữa tất cả các vùng kinh tế.',
+            'quá trình đô thị hóa diễn ra rất sớm và đạt trình độ cao.',
+            'số lượng đô thị tập trung chủ yếu ở miền núi phía Bắc.'
+          ],
+          ans: 0,
+          explanation: 'Tỉ lệ dân thành thị của nước ta đang tăng nhanh nhờ công nghiệp hóa, nhưng vẫn ở mức thấp hơn trung bình của nhiều nước phát triển.'
+        },
+        {
+          q: 'Gió mùa Đông Bắc hoạt động mạnh nhất ở miền Bắc nước ta vào khoảng thời gian',
+          options: [
+            'từ tháng 11 đến tháng 4 năm sau.',
+            'từ tháng 5 đến tháng 10 hằng năm.',
+            'từ tháng 2 đến tháng 8 hằng năm.',
+            'quanh năm với cường độ ổn định.'
+          ],
+          ans: 0,
+          explanation: 'Gió mùa Đông Bắc thổi từng đợt từ áp cao Xi-bia tràn xuống miền Bắc nước ta trong mùa đông (tháng 11 đến tháng 4 năm sau).'
+        }
+      ];
+
+      const p2Pool = [
+        {
+          q: 'Đọc đoạn thông tin sau và chọn Đúng (Đ) hoặc Sai (S) ở mỗi ý a), b), c), d):',
+          passage: 'Thiên nhiên nước ta phân hóa đa dạng theo chiều Bắc - Nam. Phần lãnh thổ phía Bắc (từ dãy Bạch Mã trở ra) có nền khí hậu nhiệt đới ẩm gió mùa có mùa đông lạnh; biên độ nhiệt độ năm lớn. Phần lãnh thổ phía Nam có khí hậu cận xích đạo gió mùa với hai mùa mưa và khô rõ rệt.',
+          statements: [
+            { text: 'Ranh giới tự nhiên phân chia miền khí hậu phía Bắc và phía Nam là dãy Bạch Mã.', ans: true },
+            { text: 'Phần lãnh thổ phía Nam có biên độ nhiệt độ năm lớn hơn phía Bắc.', ans: false },
+            { text: 'Mùa đông lạnh ở phía Bắc chịu tác động trực tiếp của gió mùa Đông Bắc.', ans: true },
+            { text: 'Cả hai miền khí hậu đều có nhiệt độ trung bình năm dưới 18°C.', ans: false }
+          ],
+          explanation: 'Phần phía Bắc có mùa đông lạnh nên biên độ nhiệt năm lớn hơn phía Nam; nhiệt độ trung bình năm của nước ta đều trên 20°C (trừ vùng núi cao).'
+        },
+        {
+          q: 'Cho thông tin về dân cư Việt Nam và chọn Đúng (Đ) hoặc Sai (S) ở mỗi ý a), b), c), d):',
+          passage: 'Nước ta có quy mô dân số lớn, cơ cấu dân số vàng nhưng đang bước vào giai đoạn già hóa nhanh. Phân bố dân cư còn chưa hợp lý giữa đồng bằng với trung du miền núi, giữa thành thị với nông thôn.',
+          statements: [
+            { text: 'Cơ cấu dân số vàng tạo ra nguồn lao động dồi dào cho phát triển kinh tế.', ans: true },
+            { text: 'Dân cư nước ta tập trung đông nhất ở vùng Trung du và miền núi Bắc Bộ.', ans: false },
+            { text: 'Quá trình già hóa dân số đặt ra thách thức về an sinh xã hội và y tế.', ans: true },
+            { text: 'Phân bố dân cư hiện nay hoàn toàn đồng đều giữa thành thị và nông thôn.', ans: false }
+          ],
+          explanation: 'Dân cư tập trung đông nhất ở vùng đồng bằng (nhất là Đồng bằng sông Hồng) và tỉ lệ dân nông thôn vẫn còn cao hơn thành thị.'
+        }
+      ];
+
+      const p3Pool = [
+        {
+          q: 'Năm 2023, dân số Việt Nam khoảng 100,3 triệu người, diện tích tự nhiên khoảng 331 345 km². Tính mật độ dân số nước ta năm 2023 (làm tròn kết quả đến hàng đơn vị, đơn vị: người/km²).',
+          ans: '303',
+          unit: 'người/km²',
+          explanation: 'Mật độ dân số = (100 300 000) / 331 345 ≈ 302,7 người/km², làm tròn thành 303 người/km².'
+        },
+        {
+          q: 'Một trạm khí tượng có nhiệt độ tháng cao nhất là 29,4°C và nhiệt độ tháng thấp nhất là 16,2°C. Tính biên độ nhiệt độ năm của trạm đó (đơn vị: °C).',
+          ans: '13,2',
+          unit: '°C',
+          explanation: 'Biên độ nhiệt năm = 29,4 - 16,2 = 13,2°C.'
+        },
+        {
+          q: 'Tổng lượng mưa của một địa phương trong năm là 1 860 mm. Tính lượng mưa trung bình tháng của địa phương đó (đơn vị: mm).',
+          ans: '155',
+          unit: 'mm',
+          explanation: 'Lượng mưa trung bình tháng = 1 860 / 12 = 155 mm.'
+        }
+      ];
+
+      const p1 = Array.from({ length: p1Count }, (_, idx) => {
+        const tpl = p1Pool[idx % p1Pool.length];
+        return {
+          q: idx < p1Pool.length ? tpl.q : `${tpl.q} (Vận dụng - ${topicText.slice(0, 40)})`,
+          options: [...tpl.options],
+          ans: tpl.ans,
+          explanation: tpl.explanation
+        };
+      });
+
+      const p2 = Array.from({ length: p2Count }, (_, idx) => {
+        const tpl = p2Pool[idx % p2Pool.length];
+        return {
+          q: tpl.q,
+          passage: tpl.passage,
+          statements: tpl.statements.map(s => ({ ...s })),
+          explanation: tpl.explanation
+        };
+      });
+
+      const p3 = Array.from({ length: p3Count }, (_, idx) => {
+        const tpl = p3Pool[idx % p3Pool.length];
+        return { ...tpl };
+      });
+
       const base = {
         sourceName,
-        title: 'ĐỀ KIỂM TRA ĐỊNH KÌ MÔN ĐỊA LÍ',
+        dept: deptInput || 'SỞ GD&ĐT ........................',
+        school: schoolInput || 'TRƯỜNG THPT ........................',
+        title: titleInput || 'ĐỀ KIỂM TRA ĐỊNH KÌ',
+        subject: subjectInput || 'MÔN: ĐỊA LÍ',
+        year: yearInput || 'NĂM HỌC 2025 - 2026',
         duration: Number(document.getElementById('examDurationInput')?.value || 50),
-        p1: [
-          {
-            q: 'Nước ta có nền nhiệt độ cao, trung bình năm trên 20°C (trừ vùng núi cao) chủ yếu do',
-            options: [
-              'nằm hoàn toàn trong vùng nội chí tuyến Bắc bán cầu.',
-              'chịu ảnh hưởng sâu sắc của biển Đông rộng lớn.',
-              'địa hình chủ yếu là đồi núi thấp dưới 1000 m.',
-              'hoạt động thường xuyên của các loại gió mùa.'
-            ],
-            ans: 0,
-            explanation: 'Nằm trong vùng nội chí tuyến bán cầu Bắc nên nước ta nhận được lượng bức xạ Mặt Trời lớn, góc nhập xạ cao quanh năm.'
-          },
-          {
-            q: 'Vùng có mật độ dân số cao nhất cả nước ta hiện nay là',
-            options: [
-              'Đồng bằng sông Hồng.',
-              'Đồng bằng sông Cửu Long.',
-              'Đông Nam Bộ.',
-              'Bắc Trung Bộ.'
-            ],
-            ans: 0,
-            explanation: 'Đồng bằng sông Hồng có lịch sử khai thác lãnh thổ lâu đời, đất phù sa màu mỡ, kinh tế phát triển nên mật độ dân số cao nhất cả nước.'
-          },
-          {
-            q: 'Biện pháp quan trọng nhất để bảo vệ rừng đặc dụng ở nước ta là',
-            options: [
-              'bảo vệ cảnh quan, đa dạng sinh vật ở các vườn quốc gia.',
-              'giao đất giao rừng cho người dân địa phương.',
-              'đẩy mạnh trồng rừng nguyên liệu giấy ở vùng đồi núi.',
-              'tăng cường khai thác gỗ hợp lý theo chu kỳ.'
-            ],
-            ans: 0,
-            explanation: 'Rừng đặc dụng nhằm mục đích bảo tồn thiên nhiên, nguồn gen và đa dạng sinh học nên biện pháp trọng tâm là bảo vệ cảnh quan và hệ sinh thái vườn quốc gia.'
-          }
-        ],
-        p2: [
-          {
-            q: 'Đọc đoạn thông tin sau và chọn Đúng (Đ) hoặc Sai (S) ở mỗi ý a), b), c), d):',
-            passage: 'Thiên nhiên nước ta phân hóa đa dạng theo chiều Bắc - Nam. Phần lãnh thổ phía Bắc (từ dãy Bạch Mã trở ra) có nền khí hậu nhiệt đới ẩm gió mùa có mùa đông lạnh; biên độ nhiệt độ năm lớn. Phần lãnh thổ phía Nam có khí hậu cận xích đạo gió mùa với hai mùa mưa và khô rõ rệt.',
-            statements: [
-              { text: 'Ranh giới tự nhiên phân chia miền khí hậu phía Bắc và phía Nam là dãy Bạch Mã.', ans: true },
-              { text: 'Phần lãnh thổ phía Nam có biên độ nhiệt độ năm lớn hơn phía Bắc.', ans: false },
-              { text: 'Mùa đông lạnh ở phía Bắc chịu tác động trực tiếp của gió mùa Đông Bắc.', ans: true },
-              { text: 'Cả hai miền khí hậu đều có nhiệt độ trung bình năm dưới 18°C.', ans: false }
-            ],
-            explanation: 'Phần phía Bắc có mùa đông lạnh nên biên độ nhiệt năm lớn hơn phía Nam; nhiệt độ trung bình năm của nước ta đều trên 20°C (trừ vùng núi cao).'
-          }
-        ],
-        p3: [
-          {
-            q: 'Năm 2023, dân số Việt Nam khoảng 100,3 triệu người, diện tích tự nhiên khoảng 331 345 km². Tính mật độ dân số nước ta năm 2023 (làm tròn kết quả đến hàng đơn vị, đơn vị: người/km²).',
-            ans: '303',
-            unit: 'người/km²',
-            explanation: 'Mật độ dân số = (100 300 000) / 331 345 ≈ 302,7 người/km², làm tròn thành 303 người/km².'
-          }
-        ],
+        p1,
+        p2,
+        p3,
         variants: {}
       };
       for (let i = 0; i < codeCount; i++) {
@@ -595,6 +716,11 @@
 
     function buildStandardPaperHTML(exam, code) {
       if (!exam) return '<div class="a4-paper text-center text-slate-400">Chưa có đề thi nào.</div>';
+      const deptLabel = (document.getElementById('adminDeptInput')?.value || '').trim() || exam.dept || 'SỞ GD&ĐT ........................';
+      const schoolLabel = (document.getElementById('adminSchoolInput')?.value || '').trim() || exam.school || 'TRƯỜNG THPT ........................';
+      const titleLabel = (document.getElementById('adminExamTitleInput')?.value || '').trim() || exam.title || 'ĐỀ KIỂM TRA ĐỊNH KÌ';
+      const subjectLabel = (document.getElementById('adminSubjectInput')?.value || '').trim() || exam.subject || 'MÔN: ĐỊA LÍ';
+      const yearLabel = (document.getElementById('adminYearInput')?.value || '').trim() || exam.year || '';
       const p1 = exam.p1.map((item, i) => `
         <div style="margin-bottom:10px;">
           <div><b>Câu ${i + 1}:</b> ${item.q}</div>
@@ -620,13 +746,14 @@
           <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
             <tr>
               <td style="width:45%;text-align:center;vertical-align:top;">
-                <div>SỞ GD&ĐT ........................</div>
-                <div><b>TRƯỜNG THPT ........................</b></div>
-                <div style="font-size:11pt;font-style:italic;">(Đề thi có 01 trang)</div>
+                <div>${deptLabel}</div>
+                <div><b>${schoolLabel}</b></div>
+                <div style="font-size:11pt;font-style:italic;">(Đề thi gồm 03 phần: ${exam.p1.length} / ${exam.p2.length} / ${exam.p3.length} câu)</div>
               </td>
               <td style="width:55%;text-align:center;vertical-align:top;">
-                <div><b>${exam.title}</b></div>
-                <div><b>MÔN: ĐỊA LÍ</b></div>
+                <div><b>${titleLabel}</b></div>
+                ${yearLabel ? `<div style="font-size:11pt;"><b>${yearLabel}</b></div>` : ''}
+                <div><b>${subjectLabel}</b></div>
                 <div style="font-size:11pt;"><i>Thời gian làm bài: ${exam.duration || 50} phút, không kể thời gian phát đề</i></div>
               </td>
             </tr>
