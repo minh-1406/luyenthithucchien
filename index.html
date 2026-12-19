@@ -679,6 +679,17 @@
       const matrixNoteContext = customMatrixNote
         ? `\nYÊU CẦU ĐIỀU CHỈNH MA TRẬN BỔ SUNG CỦA GIÁO VIÊN:\n${customMatrixNote}\n`
         : '';
+      const scope = document.getElementById('examScopeInput')?.value.trim() || 'Toàn bộ nội dung trong ngữ liệu gốc / chương trình Địa lí 12';
+      const c1 = Math.max(0, parseInt(document.getElementById('countPart1')?.value || '18', 10));
+      const c2 = Math.max(0, parseInt(document.getElementById('countPart2')?.value || '4', 10));
+      const c3 = Math.max(0, parseInt(document.getElementById('countPart3')?.value || '6', 10));
+      const c4 = Math.max(0, parseInt(document.getElementById('countPart4')?.value || '0', 10));
+      const matrixSummary = customMatrixRows
+        .map(r => `- ${r.topic}: P1(NB:${r.p1_nb}, TH:${r.p1_th}, VD:${r.p1_vd}) | P2(NB:${r.p2_nb}, TH:${r.p2_th}, VD:${r.p2_vd}) | P3(NB:${r.p3_nb}, TH:${r.p3_th}, VD:${r.p3_vd})`)
+        .join('\n');
+      const matrixContext = uploadedMatrixText
+        ? `\nMA TRẬN / BẢN ĐẶC TẢ GIÁO VIÊN TẢI LÊN (ƯU TIÊN BÁM SÁT):\n${uploadedMatrixText.slice(0, 4000)}\n`
+        : `\nMA TRẬN CHUẨN CV 7991 ĐANG ÁP DỤNG:\n${matrixSummary}\n`;
       const classRaw = document.getElementById('classListInput')?.value.trim();
       const classes = classRaw ? classRaw.split(',').map(x => x.trim()).filter(Boolean) : [];
       const userSourcesCount = Math.max(1, parseInt(document.getElementById('parallelSourcesCount')?.value || '1', 10));
