@@ -118,6 +118,24 @@
             <label class="block text-[11px] font-bold text-slate-600 mb-1">Ngữ liệu trích xuất / Dán trực tiếp:</label>
             <textarea id="sourceContentInput" rows="3" placeholder="Nội dung tài liệu sẽ hiển thị tại đây..." class="w-full rounded-xl border border-slate-300 p-2 text-xs focus:ring-2 focus:ring-ocean-500 outline-none"></textarea>
           </div>
+
+          <!-- Nguồn dữ liệu & Lời giải chi tiết -->
+          <div class="p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2">
+            <div>
+              <label class="block text-[11px] font-extrabold text-sky-900 mb-1">
+                <i class="fa-solid fa-database mr-1"></i>Nguồn dữ liệu biên soạn đề:
+              </label>
+              <select id="dataSourceModeSelect" class="w-full rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800">
+                <option value="file">Chỉ lấy từ File / Ngữ liệu đã tải lên</option>
+                <option value="web">Lấy từ nguồn mạng uy tín (Bộ GD&ĐT, Tổng cục Thống kê GSO, SGK 2018)</option>
+                <option value="both" selected>Kết hợp cả File tải lên + Nguồn mạng uy tín</option>
+              </select>
+            </div>
+            <label class="flex items-start gap-2 text-[11px] font-bold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="includeDetailedExplanation" checked class="mt-0.5 accent-ocean-600" />
+              <span>Tạo kèm <strong>lời giải chi tiết chuẩn xác</strong> cho từng câu (hiển thị ngay sau khi HS nộp bài)</span>
+            </label>
+          </div>
         </section>
 
         <!-- Card 2: Matrix, Classes & Header Settings -->
@@ -278,12 +296,37 @@
 
     <!-- WARRIOR STUDENT PRACTICE MODE -->
     <div id="modeWarriorView" class="hidden space-y-4">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+      <!-- Cổng nhập Họ tên & Lớp bắt buộc khi HS mở Link thi -->
+      <div id="studentEntryGate" class="hidden max-w-md mx-auto bg-white rounded-2xl border-2 border-ocean-200 shadow-lg p-6 space-y-4 mt-4">
+        <div class="text-center space-y-1">
+          <div class="w-12 h-12 rounded-2xl bg-ocean-100 text-ocean-700 flex items-center justify-center mx-auto text-xl mb-2">
+            <i class="fa-solid fa-user-graduate"></i>
+          </div>
+          <h2 class="text-base font-black text-slate-900">THÔNG TIN THÍ SINH VÀO PHÒNG THI</h2>
+          <p class="text-[11px] text-slate-500">Hệ thống sẽ <strong>tự động chọn ngẫu nhiên nguồn &amp; mã đề</strong>, tự động tính giờ và kích hoạt chống gian lận ngay khi bạn bấm bắt đầu.</p>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">Họ và tên học sinh <span class="text-rose-500">*</span></label>
+            <input type="text" id="gateStudentName" placeholder="VD: Nguyễn Văn An" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-ocean-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">Lớp <span class="text-rose-500">*</span></label>
+            <input type="text" id="gateStudentClass" placeholder="VD: 12A1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-ocean-500 outline-none" />
+          </div>
+          <button onclick="enterStudentExamFromGate()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-ocean-600 to-indigo-600 hover:from-ocean-700 hover:to-indigo-700 text-white text-xs font-black shadow-md">
+            <i class="fa-solid fa-right-to-bracket mr-1.5"></i>VÀO LÀM BÀI NGAY (TỰ ĐỘNG TÍNH GIỜ)
+          </button>
+        </div>
+      </div>
+
+      <div id="warriorMainBar" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
           <div class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 text-xs font-black">
             <i class="fa-solid fa-stopwatch mr-1"></i><span id="warriorTimerDisplay">50:00</span>
           </div>
-          <div class="flex items-center gap-2 text-xs">
+          <div id="warriorStudentBadge" class="hidden px-2.5 py-1 rounded-xl bg-ocean-50 border border-ocean-200 text-[11px] font-extrabold text-ocean-900"></div>
+          <div id="warriorCodeSelectWrap" class="flex items-center gap-2 text-xs">
             <span class="font-bold text-slate-600">Chọn Mã đề:</span>
             <select id="warriorCodeSelect" onchange="onWarriorCodeChange(this.value)" class="rounded-lg border border-slate-300 px-2.5 py-1 font-extrabold bg-slate-50"></select>
           </div>
@@ -293,9 +336,9 @@
           </label>
         </div>
         <div class="flex gap-2">
-          <button onclick="startWarriorTimer()" class="px-3 py-1.5 rounded-xl bg-ocean-600 text-white text-xs font-extrabold">Bắt đầu tính giờ</button>
+          <button id="btnWarriorStartTimer" onclick="startWarriorTimer()" class="px-3 py-1.5 rounded-xl bg-ocean-600 text-white text-xs font-extrabold">Bắt đầu tính giờ</button>
           <button onclick="submitWarriorExam(false)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Nộp bài &amp; Chấm điểm</button>
-          <button onclick="resetWarriorExam()" class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Làm lại</button>
+          <button id="btnWarriorReset" onclick="resetWarriorExam()" class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Làm lại</button>
         </div>
       </div>
       <div id="warriorResultBanner" class="hidden"></div>
@@ -334,6 +377,8 @@
     let warriorTimeLeft = 3000;
     let warriorActive = false;
     let warriorSubmitted = false;
+    let isStudentLinkMode = false;
+    let currentStudentInfo = { name: '', className: '' };
 
     const PHASE_LABELS = {
       standard: { label: 'Chuẩn Bộ GD&ĐT', cls: 'bg-sky-100 text-sky-800' },
@@ -611,9 +656,11 @@
     }
 
     async function generateGeographyExamWithAI() {
-      const sourceText = document.getElementById('sourceContentInput')?.value.trim();
-      if (!sourceText) {
-        showToast('Vui lòng tải tài liệu hoặc nạp ngữ liệu mẫu trước!', 'warning');
+      const dataSourceMode = document.getElementById('dataSourceModeSelect')?.value || 'both';
+      const includeExplanation = document.getElementById('includeDetailedExplanation')?.checked !== false;
+      const sourceText = document.getElementById('sourceContentInput')?.value.trim() || '';
+      if (dataSourceMode === 'file' && !sourceText) {
+        showToast('Bạn đang chọn "Chỉ lấy từ File", vui lòng tải tài liệu hoặc nạp ngữ liệu mẫu trước!', 'warning');
         return;
       }
       const btn = document.getElementById('btnGenerateAI');
@@ -621,16 +668,14 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Đang biên soạn đề...';
 
-      const c1 = parseInt(document.getElementById('countPart1')?.value || '10', 10);
-      const c2 = parseInt(document.getElementById('countPart2')?.value || '2', 10);
-      const c3 = parseInt(document.getElementById('countPart3')?.value || '4', 10);
-      const c4 = parseInt(document.getElementById('countPart4')?.value || '0', 10);
-      const scope = document.getElementById('examScopeInput')?.value.trim() || 'Toàn bộ tài liệu cung cấp';
-      const matrixContext = uploadedMatrixText
-        ? `\nMA TRẬN / ĐẶC TẢ TẢI LÊN (BẮT BUỘC BÁM SÁT):\n${uploadedMatrixText.slice(0, 4000)}\n`
-        : (customMatrixRows.length
-          ? `\nMA TRẬN CV 7991 ĐÃ THIẾT LẬP (BÁM SÁT SỐ CÂU & MỨC ĐỘ TỪNG CHỦ ĐỀ):\n` +
-            customMatrixRows.map(r => `- ${r.topic}: P1(NB:${r.p1_nb}, TH:${r.p1_th}, VD:${r.p1_vd}) | P2(NB:${r.p2_nb}, TH:${r.p2_th}, VD:${r.p2_vd}) | P3(NB:${r.p3_nb}, TH:${r.p3_th}, VD:${r.p3_vd})`).join('\n') + '\n'
+      const sourceModeInstruction = dataSourceMode === 'file'
+        ? 'CHỈ sử dụng dữ liệu và kiến thức có trong NGỮ LIỆU GỐC được cung cấp bên dưới. Tuyệt đối KHÔNG tự bịa thêm ngoài tài liệu.'
+        : dataSourceMode === 'web'
+        ? 'Sử dụng kiến thức chuẩn xác từ các NGUỒN UY TÍN chính thống tại Việt Nam: Bộ GD&ĐT, chương trình GDPT 2018, SGK Địa lí 12 (KNTT/CTST/CD), Niên giám Thống kê của Tổng cục Thống kê (GSO). Không dùng nguồn blog hoặc trang không chính thống.'
+        : 'KẾT HỢP chặt chẽ NGỮ LIỆU GỐC đã tải lên với kiến thức, số liệu mới nhất từ các NGUỒN UY TÍN chính thống (Bộ GD&ĐT, Tổng cục Thống kê GSO, SGK Địa lí 12 GDPT 2018).';
+      const explanationInstruction = includeExplanation
+        ? 'BẮT BUỘC viết trường "explanation" CHI TIẾT, RÕ RÀNG, CHUẨN XÁC cho MỌI câu hỏi ở Phần I, Phần II (giải thích từng ý a/b/c/d tại sao Đúng/Sai) và Phần III (nêu rõ công thức & từng bước tính), bám sát tài liệu/nguồn uy tín.'
+        : 'Có thể ghi ngắn gọn lời giải vào trường "explanation".';
           : '');
       const matrixNoteContext = customMatrixNote
         ? `\nYÊU CẦU ĐIỀU CHỈNH MA TRẬN BỔ SUNG CỦA GIÁO VIÊN:\n${customMatrixNote}\n`
@@ -659,6 +704,8 @@
             : '';
           const prompt = `Bạn là chuyên gia khảo thí hàng đầu của Bộ GD&ĐT Việt Nam, chuyên biên soạn đề thi tốt nghiệp THPT môn Địa lí áp dụng từ năm 2025 (theo cấu trúc định dạng mới và chương trình GDPT 2018).
 Hãy biên soạn 1 đề thi (${label}, chế độ: ${phase}) bám sát phạm vi: "${scope}".${phaseDirective}
+NGUỒN DỮ LIỆU: ${sourceModeInstruction}
+YÊU CẦU LỜI GIẢI: ${explanationInstruction}
 ${matrixContext}${matrixNoteContext}Ngữ liệu gốc:
 ${sourceText.slice(0, 9000)}
 
@@ -727,7 +774,7 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
     }
 
     // ====== RENDERERS ======
-    function switchMainMode(mode) {
+    window.switchMainMode = function switchMainMode(mode) {
       const teacherView = document.getElementById('modeTeacherView');
       const warriorView = document.getElementById('modeWarriorView');
       const btnT = document.getElementById('btnModeTeacher');
@@ -745,9 +792,9 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
         if (btnT) btnT.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-ocean-900 shadow';
         renderAllTeacherViews();
       }
-    }
+    };
 
-    function switchTeacherTab(tabId) {
+    window.switchTeacherTab = function switchTeacherTab(tabId) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.querySelectorAll('.tab-btn').forEach(b => {
         b.className = 'tab-btn px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200';
@@ -756,411 +803,12 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
       const targetBtn = document.getElementById(`tabBtn-${tabId}`);
       if (targetPanel) targetPanel.classList.remove('hidden');
       if (targetBtn) targetBtn.className = 'tab-btn px-3 py-2 rounded-xl text-xs font-extrabold bg-ocean-600 text-white shadow-sm';
-    }
-
-    function renderAllTeacherViews() {
-      updateParallelSelectors();
-      renderCodePills();
-      const exam = examVariants[activeCode] || parallelExams[activeSourceIndex];
-      if (!exam) return;
-
-      const authority = document.getElementById('hdrAuthority')?.value || 'SỞ GIÁO DỤC VÀ ĐÀO TẠO';
-      const school = document.getElementById('hdrSchool')?.value || 'TRƯỜNG THPT PHAN ĐĂNG LƯU';
-      const title = document.getElementById('hdrExamTitle')?.value || 'ĐỀ KIỂM TRA ĐÁNH GIÁ ĐỊNH KÌ';
-      const duration = document.getElementById('hdrDuration')?.value || '50';
-
-      // 1. Paper Tab (Standard A4, No Quốc hiệu/Tiêu ngữ)
-      const paperEl = document.getElementById('tabContent-paper');
-      if (paperEl) {
-        paperEl.innerHTML = `
-          <div class="paper-a4 bg-white border border-slate-300 shadow-md rounded-sm mx-auto max-w-[210mm] p-6 sm:p-10 text-black text-[13pt] leading-relaxed">
-            ${buildStandardPaperHTML(exam, activeCode)}
-          </div>
-        `;
-      }
-      // 3. Matrix Tab (CV 7991)
-      const matEl = document.getElementById('tabContent-matrix');
-      if (matEl) {
-        const sumCol = k => customMatrixRows.reduce((s, r) => s + (parseInt(r[k], 10) || 0), 0);
-        matEl.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-3">
-            <div>
-              <h3 class="text-base font-extrabold text-slate-900">MA TRẬN &amp; BẢN ĐẶC TẢ CHUẨN CÔNG VĂN 7991</h3>
-              <p class="text-xs text-slate-500">Tải lên ma trận có sẵn hoặc tự thiết lập trực tiếp theo từng chủ đề để AI bám sát khi tạo đề</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <label class="px-3 py-1.5 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-extrabold cursor-pointer">
-                <i class="fa-solid fa-upload mr-1"></i>Tải Ma trận (.DOCX/.XLSX/.TXT)
-                <input type="file" accept=".docx,.xlsx,.xls,.csv,.txt" class="hidden" onchange="handleMatrixFileUpload(this.files)" />
-              </label>
-              <button onclick="addMatrixRow()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold">+ Thêm chủ đề</button>
-              <button onclick="syncMatrixToCounts()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Đồng bộ số câu</button>
-              <button onclick="exportMatrixExcel7991()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Xuất Excel 7991</button>
-            </div>
-          </div>
-          ${uploadedMatrixText ? `
-            <div class="mb-3 p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs flex items-start justify-between gap-2">
-              <div>
-                <div class="font-extrabold text-sky-900"><i class="fa-solid fa-circle-check mr-1"></i>Đã nạp tệp Ma trận tùy chỉnh (${uploadedMatrixText.length} ký tự)</div>
-                <div class="text-slate-600 mt-1 max-h-20 overflow-y-auto font-mono text-[10.5px]">${escapeHtml(uploadedMatrixText.slice(0, 600))}...</div>
-              </div>
-              <button onclick="uploadedMatrixText='';renderAllTeacherViews();" class="text-rose-600 font-bold whitespace-nowrap">Gỡ bỏ ×</button>
-            </div>
-          ` : ''}
-          <div class="overflow-x-auto">
-            <table class="w-full text-[11px] border-collapse border border-slate-300">
-              <thead class="bg-slate-100 text-slate-800">
-                <tr>
-                  <th rowspan="2" class="border border-slate-300 px-2 py-2 text-left min-w-[200px]">Chủ đề / Nội dung kiến thức</th>
-                  <th colspan="3" class="border border-slate-300 px-1 py-1 bg-sky-50">Phần I (Nhiều LC)</th>
-                  <th colspan="3" class="border border-slate-300 px-1 py-1 bg-emerald-50">Phần II (Đúng/Sai - ý)</th>
-                  <th colspan="3" class="border border-slate-300 px-1 py-1 bg-amber-50">Phần III (Trả lời ngắn)</th>
-                  <th rowspan="2" class="border border-slate-300 px-1.5 py-1">Xóa</th>
-                </tr>
-                <tr class="text-[10px]">
-                  <th class="border border-slate-300 px-1 py-1 bg-sky-50">NB</th><th class="border border-slate-300 px-1 py-1 bg-sky-50">TH</th><th class="border border-slate-300 px-1 py-1 bg-sky-50">VD</th>
-                  <th class="border border-slate-300 px-1 py-1 bg-emerald-50">NB</th><th class="border border-slate-300 px-1 py-1 bg-emerald-50">TH</th><th class="border border-slate-300 px-1 py-1 bg-emerald-50">VD</th>
-                  <th class="border border-slate-300 px-1 py-1 bg-amber-50">NB</th><th class="border border-slate-300 px-1 py-1 bg-amber-50">TH</th><th class="border border-slate-300 px-1 py-1 bg-amber-50">VD</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${customMatrixRows.map((r, ri) => `
-                  <tr>
-                    <td class="border border-slate-300 p-1"><input type="text" value="${escapeHtml(r.topic)}" onchange="customMatrixRows[${ri}].topic=this.value" class="w-full px-1.5 py-1 rounded border border-transparent focus:border-ocean-400 outline-none font-semibold" /></td>
-                    ${['p1_nb','p1_th','p1_vd','p2_nb','p2_th','p2_vd','p3_nb','p3_th','p3_vd'].map(k => `
-                      <td class="border border-slate-300 p-0.5 text-center">
-                        <input type="number" min="0" value="${r[k]}" onchange="customMatrixRows[${ri}]['${k}']=Math.max(0,parseInt(this.value,10)||0);renderAllTeacherViews();" class="w-10 text-center py-0.5 rounded border border-slate-200 font-bold" />
-                      </td>
-                    `).join('')}
-                    <td class="border border-slate-300 p-1 text-center">
-                      <button onclick="customMatrixRows.splice(${ri},1);renderAllTeacherViews();" class="text-rose-500 font-bold">×</button>
-                    </td>
-                  </tr>
-                `).join('')}
-                <tr class="bg-slate-100 font-extrabold">
-                  <td class="border border-slate-300 px-2 py-1.5">TỔNG CỘNG (Số câu / ý)</td>
-                  ${['p1_nb','p1_th','p1_vd','p2_nb','p2_th','p2_vd','p3_nb','p3_th','p3_vd'].map(k => `
-                    <td class="border border-slate-300 px-1 py-1.5 text-center">${sumCol(k)}</td>
-                  `).join('')}
-                  <td class="border border-slate-300 px-1 py-1.5 text-center"></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="mt-3">
-            <label class="block text-xs font-extrabold text-slate-700 mb-1">
-              <i class="fa-solid fa-pen-to-square text-ocean-600 mr-1"></i>Gõ điều chỉnh / Ghi chú thêm cho Ma trận &amp; Đề kiểm tra:
-            </label>
-            <textarea id="customMatrixNoteInput" rows="2" onchange="customMatrixNote=this.value" placeholder="VD: Ưu tiên câu hỏi tình huống thực tế ở chủ đề Khí hậu, thêm 1 bảng số liệu ở Phần II về Dân số..." class="w-full rounded-xl border border-slate-300 p-2 text-xs focus:ring-2 focus:ring-ocean-500 outline-none">${escapeHtml(customMatrixNote)}</textarea>
-          </div>
-          <p class="text-[11px] text-slate-500 mt-2">Mẹo: Bấm <strong>Đồng bộ số câu</strong> để tự động điền tổng số câu Phần I, II, III sang cột cấu hình bên trái trước khi bấm <strong>Tạo Đề</strong>.</p>
-        `;
-      }
-
-      // 2. Answer Key Tab
-      const ansEl = document.getElementById('tabContent-answer');
-      if (ansEl) {
-        const codes = getActiveCodesList();
-        const letters = ['A', 'B', 'C', 'D'];
-        ansEl.innerHTML = `
-          <h3 class="text-base font-extrabold text-slate-900 mb-3">I. BẢNG ĐÁP ÁN CHUNG (${codes.length} MÃ ĐỀ)</h3>
-          <div class="overflow-x-auto mb-5">
-            <table class="w-full text-xs border-collapse border border-slate-300">
-              <thead class="bg-slate-100">
-                <tr>
-                  <th class="border border-slate-300 px-2 py-2">Mã đề</th>
-                  <th class="border border-slate-300 px-2 py-2">Phần I (Nhiều lựa chọn)</th>
-                  <th class="border border-slate-300 px-2 py-2">Phần II (Đúng/Sai)</th>
-                  <th class="border border-slate-300 px-2 py-2">Phần III (Trả lời ngắn)</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${codes.map(c => {
-                  const v = examVariants[c] || exam;
-                  const a1 = (v.part1 || []).map((q, i) => `${i + 1}${letters[q.answer] || '?'}`).join(', ');
-                  const a2 = (v.part2 || []).map((q, i) => `${i + 1}(${(q.items || []).map(x => x.answer ? 'Đ' : 'S').join('')})`).join(' ');
-                  const a3 = (v.part3 || []).map((q, i) => `${i + 1}:${q.answer}`).join(' | ');
-                  return `<tr>
-                    <td class="border border-slate-300 px-2 py-1.5 font-extrabold text-center bg-slate-50">${c}</td>
-                    <td class="border border-slate-300 px-2 py-1.5 font-mono">${a1}</td>
-                    <td class="border border-slate-300 px-2 py-1.5 font-mono">${a2}</td>
-                    <td class="border border-slate-300 px-2 py-1.5 font-mono">${a3}</td>
-                  </tr>`;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-          <h4 class="text-sm font-extrabold text-slate-900 mb-2">II. BẢNG QUY ĐỔI / ĐỐI CHIẾU MÃ ĐỀ</h4>
-          <p class="text-xs text-slate-600 mb-2">Mã đề gốc là <strong>${codes[0]}</strong>. Các mã còn lại được đảo thứ tự câu hỏi và phương án tự động; chấm theo đúng bảng đáp án tương ứng ở Mục I.</p>
-        `;
-      }
-
-      // 4. Online Exam & Grade Collection Tab
-      const onlineEl = document.getElementById('tabContent-online');
-      if (onlineEl) {
-        onlineEl.innerHTML = `
-          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-black text-slate-900">PHÒNG THI ONLINE TẠI NHÀ &amp; CHẤM ĐIỂM TỰ ĐỘNG</h3>
-                <p class="text-[11px] text-slate-500">Tự động khóa bài khi thoát tab, rời cửa sổ hoặc mở AI</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button onclick="switchMainMode('warrior')" class="px-3 py-1.5 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-extrabold">
-                <i class="fa-solid fa-up-right-from-square mr-1"></i>Mở thử Web Thi
-              </button>
-              <button onclick="downloadStandaloneOnlineExamHTML()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold">
-                <i class="fa-solid fa-download mr-1"></i>Tải file Web Thi (.HTML)
-              </button>
-              <button onclick="exportOnlineGradebookExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
-                <i class="fa-solid fa-file-excel mr-1"></i>Xuất Bảng Điểm Lớp
-              </button>
-            </div>
-          </div>
-
-          <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h4 class="text-xs font-extrabold text-sky-950"><i class="fa-solid fa-link mr-1.5"></i>Link Web Thi Trực Tuyến Gửi Học Sinh:</h4>
-              <div class="flex flex-wrap gap-1.5">
-                <button onclick="copyAllSourcesMergedLink()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-sm">
-                  <i class="fa-solid fa-shuffle mr-1"></i>Copy 1 Link Gộp Tất Cả Nguồn (${parallelExams.length * getCodesPerSource()} mã)
-                </button>
-                <button onclick="copyAllClassLinks()" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold">
-                  <i class="fa-solid fa-list-check mr-1"></i>Sao Chép Tất Cả Link Riêng
-                </button>
-              </div>
-            </div>
-            ${parallelExams.length > 1 ? `
-              <div class="flex flex-wrap items-center gap-2 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-300 text-xs">
-                <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-extrabold whitespace-nowrap">1 Link Gộp (Ngẫu nhiên)</span>
-                <input type="text" readonly value="${escapeHtml(buildAllSourcesMergedUrl())}" class="flex-1 min-w-[180px] text-[11px] font-mono text-slate-700 bg-white border border-emerald-200 rounded px-2 py-1" />
-                <button onclick="copyAllSourcesMergedLink()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap">
-                  <i class="fa-solid fa-copy mr-1"></i>Copy
-                </button>
-              </div>
-            ` : ''}
-            <div class="space-y-2">
-              ${parallelExams.map((ex, i) => {
-                const fullLink = buildShareableOnlineUrl(i);
-                return `
-                  <div class="flex flex-wrap items-center gap-2 bg-white px-3 py-2 rounded-xl border border-sky-200 text-xs">
-                    <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-extrabold whitespace-nowrap">${escapeHtml(ex.label)}</span>
-                    <input type="text" readonly value="${escapeHtml(fullLink)}" class="flex-1 min-w-[180px] text-[11px] font-mono text-slate-600 bg-slate-50 border border-slate-200 rounded px-2 py-1" />
-                    <button onclick="copyShareableLink(${i})" class="px-3 py-1 rounded-lg bg-ocean-600 hover:bg-ocean-700 text-white font-bold whitespace-nowrap">
-                      <i class="fa-solid fa-copy mr-1"></i>Copy Link
-                    </button>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <h4 class="text-xs font-extrabold text-slate-800"><i class="fa-solid fa-table text-emerald-600 mr-1.5"></i>Thu điểm tự động về Google Sheet</h4>
-                <button onclick="copyWebhookAppsScript()" class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">Copy mã</button>
-              </div>
-              <input type="url" id="onlineWebhookUrlInput" value="${escapeHtml(onlineExamConfig.webhookUrl)}" onchange="saveOnlineWebhookConfig(this.value)" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-mono" />
-              <div id="webhookGuideBox" class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200 text-[10.5px] text-slate-700 leading-relaxed">
-                <strong>Hướng dẫn:</strong> Tạo Google Sheet mới → <em>Tiện ích mở rộng → Apps Script</em> → Dán mã <code>doPost</code> → <em>Triển khai Web App (Anyone)</em> rồi dán URL vào ô trên.
-              </div>
-            </div>
-
-            <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
-              <h4 class="text-xs font-extrabold text-slate-800"><i class="fa-solid fa-comment-dots text-sky-600 mr-1.5"></i>Thu điểm tự động từ tin nhắn Zalo (GEO-RES-...)</h4>
-              <textarea id="bulkZaloScoresInput" rows="3" placeholder="Dán toàn bộ tin nhắn có chứa mã GEO-RES-HọTên|Lớp|MãĐề|Điểm|TrạngThái..." class="w-full rounded-lg border border-slate-300 p-2 text-[11px] font-mono"></textarea>
-              <button onclick="parseZaloSubmissions()" class="w-full px-3 py-1.5 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-extrabold">
-                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Tự động lọc &amp; Nhập vào Bảng điểm
-              </button>
-            </div>
-          </div>
-
-          <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h4 class="text-xs font-black text-amber-950"><i class="fa-solid fa-trophy text-amber-600 mr-1.5"></i>BẢNG PHÂN LOẠI &amp; CHỌN CHIẾN BINH XUẤT SẮC (Đầu vào / Đầu ra)</h4>
-                <p class="text-[11px] text-amber-900/80">Tự động xếp hạng học sinh theo điểm số để chọn đội tuyển mũi nhọn</p>
-              </div>
-              <div class="flex items-center gap-2 text-[11px] font-bold text-amber-900">
-                <span>Mốc Chiến binh ≥</span>
-                <input type="number" step="0.5" min="5" max="10" value="${window.warriorThresholdScore || 8.0}" onchange="window.warriorThresholdScore=parseFloat(this.value)||8.0;renderAllTeacherViews();" class="w-16 rounded-lg border border-amber-300 bg-white px-2 py-1 font-black text-center" />
-                <span>điểm</span>
-              </div>
-            </div>
-            ${onlineSubmissionsList.length === 0
-              ? '<div class="text-xs text-amber-900/70 italic bg-white/70 rounded-xl p-3 text-center">Chưa có bài nộp. Khi học sinh nộp bài hoặc thầy/cô nhập tin nhắn Zalo, hệ thống sẽ tự động xếp hạng Chiến binh tại đây.</div>'
-              : `<div class="overflow-x-auto bg-white rounded-xl border border-amber-200">
-                  <table class="w-full text-xs">
-                    <thead class="bg-amber-100/70 text-amber-950">
-                      <tr>
-                        <th class="px-2 py-1.5 text-left">Hạng</th>
-                        <th class="px-2 py-1.5 text-left">Họ và tên</th>
-                        <th class="px-2 py-1.5 text-center">Lớp</th>
-                        <th class="px-2 py-1.5 text-center">Điểm</th>
-                        <th class="px-2 py-1.5 text-center">Phân loại Chiến binh</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${[...onlineSubmissionsList]
-                        .sort((a, b) => (parseFloat(String(b.Diem).replace(',', '.')) || 0) - (parseFloat(String(a.Diem).replace(',', '.')) || 0))
-                        .map((s, idx) => {
-                          const sc = parseFloat(String(s.Diem).replace(',', '.')) || 0;
-                          const th = window.warriorThresholdScore || 8.0;
-                          const badge = sc >= th
-                            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px]">🏆 Chiến binh Xuất sắc (Thực lực cao)</span>'
-                            : sc >= th - 1.5
-                            ? '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold text-[10px]">⚡ Tiềm năng (Cần rèn thêm)</span>'
-                            : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px]">Cần củng cố nền tảng</span>';
-                          return `<tr class="border-t border-amber-100">
-                            <td class="px-2 py-1.5 font-extrabold">#${idx + 1}</td>
-                            <td class="px-2 py-1.5 font-bold text-slate-800">${escapeHtml(s.HoTen)}</td>
-                            <td class="px-2 py-1.5 text-center">${escapeHtml(s.Lop)}</td>
-                            <td class="px-2 py-1.5 text-center font-black text-ocean-800">${sc.toFixed(2)}</td>
-                            <td class="px-2 py-1.5 text-center">${badge}</td>
-                          </tr>`;
-                        }).join('')}
-                    </tbody>
-                  </table>
-                </div>`
-            }
-          </div>
-        `;
-      }
-
-      // 6. Vault & Cloud Sync Tab
-      const vaultEl = document.getElementById('tabContent-vault');
-      if (vaultEl) {
-        vaultEl.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <div>
-              <h3 class="text-base font-extrabold text-slate-900">KHO LƯU TRỮ ĐỀ, LINK LỚP &amp; ĐỒNG BỘ ĐÁM MÂY</h3>
-              <p class="text-xs text-slate-500">Tự động lưu mỗi khi tạo đề để thầy/cô mở lại, sửa đề hoặc copy lại link bất cứ lúc nào.</p>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              <button onclick="saveCurrentExamsToVault(false)" class="px-3 py-1.5 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-extrabold">
-                <i class="fa-solid fa-floppy-disk mr-1"></i>Lưu đề hiện tại
-              </button>
-              <button onclick="exportWorkspaceBackupJSON()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
-                <i class="fa-solid fa-download mr-1"></i>Xuất .JSON
-              </button>
-              <label class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-upload mr-1"></i>Nhập .JSON
-                <input type="file" accept=".json" class="hidden" onchange="importWorkspaceBackupJSON(this.files)" />
-              </label>
-            </div>
-          </div>
-
-          <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h4 class="text-xs font-extrabold text-sky-950"><i class="fa-solid fa-cloud mr-1.5"></i>Đồng bộ Đám mây Đa Giáo Viên (Google Sheet - Không cần tải .JSON)</h4>
-              ${cloudSyncConfig.lastSyncedAt ? `<span class="text-[10px] font-bold text-emerald-700">Lần cuối: ${escapeHtml(cloudSyncConfig.lastSyncedAt)}</span>` : ''}
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-              <input type="text" id="cloudTeacherCodeInput" value="${escapeHtml(cloudSyncConfig.teacherCode)}" onchange="saveCloudSyncConfig()" placeholder="Mã Giáo viên riêng (VD: gv.lan)" class="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-bold" />
-              <input type="url" id="cloudEndpointUrlInput" value="${escapeHtml(cloudSyncConfig.endpointUrl)}" onchange="saveCloudSyncConfig()" placeholder="URL Google Apps Script dùng chung..." class="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-mono" />
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button onclick="pushWorkspaceToCloud()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
-                <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Đẩy lên Đám mây
-              </button>
-              <button onclick="pullWorkspaceFromCloud()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">
-                <i class="fa-solid fa-cloud-arrow-down mr-1"></i>Tải về từ Đám mây
-              </button>
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <h4 class="text-xs font-extrabold text-slate-700">DANH SÁCH ĐỀ &amp; LINK ĐÃ LƯU (${savedClassesVault.length}):</h4>
-            ${savedClassesVault.length === 0
-              ? '<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center italic">Chưa có đề nào trong kho. Bấm "Lưu đề hiện tại" hoặc tạo đề mới để tự động lưu.</div>'
-              : savedClassesVault.map((item, idx) => `
-                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                  <div>
-                    <div class="font-extrabold text-slate-900">${escapeHtml(item.label || 'Đề đã lưu')}</div>
-                    <div class="text-[10.5px] text-slate-500">Lưu lúc: ${escapeHtml(item.savedAt || '')}</div>
-                  </div>
-                  <div class="flex flex-wrap gap-1.5">
-                    <button onclick="loadVaultItem(${idx})" class="px-2.5 py-1 rounded-lg bg-ocean-600 hover:bg-ocean-700 text-white font-bold">
-                      <i class="fa-solid fa-folder-open mr-1"></i>Mở lại đề
-                    </button>
-                    <button onclick="copyVaultItemLink(${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                      <i class="fa-solid fa-link mr-1"></i>Copy Link
-                    </button>
-                    <button onclick="savedClassesVault.splice(${idx},1);persistVaultToBrowser();renderAllTeacherViews();" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold">
-                      Xóa
-                    </button>
-                  </div>
-                </div>
-              `).join('')
-            }
-          </div>
-        `;
-      }
-    }
-
-    // ====== WARRIOR EXAM & ANTI-CHEAT ======
-    function onWarriorCodeChange(code) {
-      activeCode = code;
-      renderWarriorExam();
-    }
-
-    function renderWarriorExam() {
-      const body = document.getElementById('warriorExamBody');
-      if (!body) return;
-      const v = examVariants[activeCode] || parallelExams[activeSourceIndex];
-      if (!v) return;
-      const letters = ['A', 'B', 'C', 'D'];
-      body.innerHTML = `
-        <div class="text-sm font-black text-ocean-900">MÃ ĐỀ ĐANG THI: ${activeCode} (${escapeHtml(v.label)})</div>
-        ${(v.part1 || []).map((q, i) => `
-          <div class="p-3 rounded-xl border border-slate-200 space-y-2 text-xs">
-            <div class="font-bold text-slate-900">Câu ${i + 1}: ${escapeHtml(q.question)}</div>
-            <div class="grid ${getPart1OptionLayoutMode(q.options)} gap-2">
-              ${(q.options || []).map((opt, oi) => `
-                <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-sky-50 cursor-pointer">
-                  <input type="radio" name="w_p1_${i}" value="${oi}" />
-                  <span><strong>${letters[oi]}.</strong> ${escapeHtml(stripOptionPrefix(opt))}</span>
-                </label>
-              `).join('')}
-            </div>
-          </div>
-        `).join('')}
-        ${(v.part3 || []).map((q, i) => `
-          <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2 text-xs">
-            <div class="font-bold text-slate-900">Phần III - Câu ${i + 1}: ${escapeHtml(q.question)}</div>
-            <input type="text" id="w_p3_${i}" placeholder="Nhập đáp án ngắn..." class="w-full sm:w-64 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold" />
-          </div>
-        `).join('')}
-      `;
-    }
-
-    function buildShareableOnlineUrl(idx) {
-      const ex = parallelExams[idx] || parallelExams[0];
-      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(ex))));
-      return `${location.origin}${location.pathname}#exam=${payload}`;
-    }
-
-    function copyShareableLink(idx) {
-      const link = buildShareableOnlineUrl(idx);
-      const ta = document.createElement('textarea');
-      ta.value = link; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-      showToast(`Đã copy link thi Online đầy đủ cho ${(parallelExams[idx] || {}).label || 'lớp'}!`, 'success');
-    }
-
-    function copyAllClassLinks() {
-      const text = parallelExams.map((ex, i) => `${ex.label}: ${buildShareableOnlineUrl(i)}`).join('\n\n');
-      const ta = document.createElement('textarea');
-      ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-      showToast(`Đã sao chép toàn bộ ${parallelExams.length} link thi các lớp!`, 'success');
-    }
+    };
 
     function buildAllSourcesMergedUrl() {
-      const perSrc = getCodesPerSource();
       const payloadObj = {
-        perSource: perSrc,
-        exams: parallelExams
+        exams: parallelExams,
+        perSource: getCodesPerSource()
       };
       const payload = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
       return `${location.origin}${location.pathname}#examPool=${payload}`;
@@ -1380,10 +1028,50 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
       });
       const totalScore = (correct1 * 0.25 + score3).toFixed(2);
       const banner = document.getElementById('warriorResultBanner');
+      const includeExp = document.getElementById('includeDetailedExplanation')?.checked !== false;
+      const expHtml = includeExp ? `
+        <div class="mt-3 pt-3 border-t border-slate-200/80 space-y-2 text-left text-slate-800 font-normal">
+          <div class="font-black text-ocean-800"><i class="fa-solid fa-lightbulb mr-1"></i>LỜI GIẢI CHI TIẾT CHUẨN XÁC:</div>
+          ${(v.part1 || []).map((q, i) => `<div><strong>P.I Câu ${i + 1} (${['A','B','C','D'][q.answer] || 'A'}):</strong> ${escapeHtml(q.explanation || 'Bám sát kiến thức chuẩn SGK Địa lí 12 / nguồn uy tín.')}</div>`).join('')}
+          ${(v.part3 || []).map((q, i) => `<div><strong>P.III Câu ${i + 1} (${escapeHtml(q.answer)} ${escapeHtml(q.unit || '')}):</strong> ${escapeHtml(q.explanation || 'Thực hiện phép tính theo số liệu đã cho.')}</div>`).join('')}
+        </div>` : '';
+      const studentTag = currentStudentInfo.name ? ` • Thí sinh: <strong>${escapeHtml(currentStudentInfo.name)} (${escapeHtml(currentStudentInfo.className)})</strong> • Mã: <strong>${activeCode}</strong>` : '';
       banner.className = `p-4 rounded-2xl border text-xs font-bold ${isCheatLock ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`;
-      banner.innerHTML = isCheatLock
-        ? `🚨 PHÁT HIỆN THOÁT TAB / GIAN LẬN: Hệ thống đã tự động khóa bài và chấm điểm hiện tại: <strong>${totalScore} điểm</strong> (Phần I đúng ${correct1}/${(v.part1||[]).length} câu).`
-        : `✅ Nộp bài thành công! Tổng điểm tạm tính (Phần I + III): <strong>${totalScore} điểm</strong> (Phần I đúng ${correct1}/${(v.part1||[]).length} câu).`;
+      banner.innerHTML = (isCheatLock
+        ? `🚨 PHÁT HIỆN THOÁT TAB / GIAN LẬN: Hệ thống đã tự động khóa bài và chấm điểm hiện tại: <strong>${totalScore} điểm</strong> (Phần I đúng ${correct1}/${(v.part1||[]).length} câu).${studentTag}`
+        : `✅ Nộp bài thành công! Tổng điểm tạm tính (Phần I + III): <strong>${totalScore} điểm</strong> (Phần I đúng ${correct1}/${(v.part1||[]).length} câu).${studentTag}`) + expHtml;
+    }
+
+    function enterStudentExamFromGate() {
+      const name = (document.getElementById('gateStudentName')?.value || '').trim();
+      const cls = (document.getElementById('gateStudentClass')?.value || '').trim();
+      if (!name || !cls) {
+        showToast('Vui lòng nhập đầy đủ Họ và tên và Lớp trước khi vào làm bài!', 'warning');
+        return;
+      }
+      currentStudentInfo = { name, className: cls };
+      // Bốc ngẫu nhiên lại 1 nguồn & 1 mã đề mỗi lần học sinh bấm vào làm bài
+      const randSrcIdx = Math.floor(Math.random() * parallelExams.length);
+      activeSourceIndex = randSrcIdx;
+      const codes = getActiveCodesList(randSrcIdx);
+      buildExamVariants();
+      activeCode = codes[Math.floor(Math.random() * codes.length)];
+
+      document.getElementById('studentEntryGate')?.classList.add('hidden');
+      document.getElementById('warriorMainBar')?.classList.remove('hidden');
+      document.getElementById('warriorExamBody')?.classList.remove('hidden');
+      document.getElementById('warriorCodeSelectWrap')?.classList.add('hidden');
+      document.getElementById('btnWarriorStartTimer')?.classList.add('hidden');
+      document.getElementById('btnWarriorReset')?.classList.add('hidden');
+
+      const badge = document.getElementById('warriorStudentBadge');
+      if (badge) {
+        badge.classList.remove('hidden');
+        badge.textContent = `${name} • ${cls} • Mã đề: ${activeCode}`;
+      }
+      renderWarriorExam();
+      startWarriorTimer();
+      showToast(`Đã phát ngẫu nhiên Mã đề ${activeCode}. Đồng hồ đang đếm ngược!`, 'info');
     }
 
     function resetWarriorExam() {
@@ -1664,19 +1352,21 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
       if (hash.startsWith('#examPool=')) {
         try {
           const decoded = decodeURIComponent(escape(atob(hash.slice('#examPool='.length))));
+      // Tự động nhận diện & mở cổng nhập Họ tên / Lớp khi học sinh truy cập Link Gộp (#examPool=...) hoặc Link Đơn (#exam=...)
+      const hash = location.hash || '';
+      if (hash.startsWith('#examPool=')) {
+        try {
+          const decoded = decodeURIComponent(escape(atob(hash.slice('#examPool='.length))));
           const pool = JSON.parse(decoded);
           if (Array.isArray(pool.exams) && pool.exams.length > 0) {
             parallelExams = pool.exams;
             const perSrcInput = document.getElementById('shuffleCodesCount');
             if (perSrcInput && pool.perSource) perSrcInput.value = pool.perSource;
-            const randSrcIdx = Math.floor(Math.random() * parallelExams.length);
-            activeSourceIndex = randSrcIdx;
-            const codes = getActiveCodesList(randSrcIdx);
-            buildExamVariants();
-            activeCode = codes[Math.floor(Math.random() * codes.length)];
-            renderAllTeacherViews();
+            isStudentLinkMode = true;
             switchMainMode('warrior');
-            showToast(`Đã phát ngẫu nhiên ${parallelExams[randSrcIdx].label} — Mã đề ${activeCode}!`, 'success');
+            document.getElementById('studentEntryGate')?.classList.remove('hidden');
+            document.getElementById('warriorMainBar')?.classList.add('hidden');
+            document.getElementById('warriorExamBody')?.classList.add('hidden');
             return;
           }
         } catch (e) {
@@ -1687,13 +1377,11 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
           const decoded = decodeURIComponent(escape(atob(hash.slice('#exam='.length))));
           const singleExam = JSON.parse(decoded);
           parallelExams = [singleExam];
-          activeSourceIndex = 0;
-          const codes = getActiveCodesList(0);
-          buildExamVariants();
-          activeCode = codes[Math.floor(Math.random() * codes.length)];
-          renderAllTeacherViews();
+          isStudentLinkMode = true;
           switchMainMode('warrior');
-          showToast(`Đã phát ngẫu nhiên ${singleExam.label || 'Đề thi'} — Mã đề ${activeCode}!`, 'success');
+          document.getElementById('studentEntryGate')?.classList.remove('hidden');
+          document.getElementById('warriorMainBar')?.classList.add('hidden');
+          document.getElementById('warriorExamBody')?.classList.add('hidden');
           return;
         } catch (e) {
           showToast('Link đề thi không hợp lệ.', 'error');
