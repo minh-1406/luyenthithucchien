@@ -354,6 +354,93 @@
 
   <div id="toastBox" class="toast hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white"></div>
 
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'geo-exam-pro-default';
+    let cloudDb = null;
+    let cloudReady = false;
+    let activeUnsubscribe = null;
+    const CLIENT_SESSION_ID = Math.random().toString(36).slice(2, 10);
+    window.__geoClientId = CLIENT_SESSION_ID;
+
+    async function initCloudStorage() {
+      if (typeof __firebase_config === 'undefined') return;
+      try {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        cloudDb = getFirestore(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        cloudReady = !!auth.currentUser;
+      } catch (e) {
+        cloudReady = false;
+      }
+    }
+
+    initCloudStorage();
+
+    window.cloudSaveByTeacherCode = async (teacherCode, payload) => {
+      if (!cloudReady || !cloudDb) return false;
+      const safeId = String(teacherCode).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
+      const ref = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'teacherVaults', safeId);
+      await setDoc(ref, {
+        teacherCode: safeId,
+        data: JSON.stringify(payload),
+        updatedBy: CLIENT_SESSION_ID,
+        updatedAt: new Date().toISOString()
+      });
+      return true;
+    };
+
+    window.cloudLoadByTeacherCode = async (teacherCode) => {
+      if (!cloudReady || !cloudDb) return null;
+      const safeId = String(teacherCode).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
+      const ref = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'teacherVaults', safeId);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) return null;
+      const raw = snap.data()?.data;
+      return raw ? JSON.parse(raw) : null;
+    };
+
+    window.cloudWatchByTeacherCode = (teacherCode, onRemoteUpdate, onError) => {
+      if (activeUnsubscribe) {
+        activeUnsubscribe();
+        activeUnsubscribe = null;
+      }
+      if (!cloudReady || !cloudDb || !teacherCode) return false;
+      const safeId = String(teacherCode).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
+      const ref = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'teacherVaults', safeId);
+      activeUnsubscribe = onSnapshot(ref, (snap) => {
+        if (!snap.exists()) return;
+        const docData = snap.data();
+        // Bỏ qua cập nhật do chính máy này vừa gửi lên
+        if (docData.updatedBy === CLIENT_SESSION_ID) return;
+        if (docData.data) {
+          try {
+            onRemoteUpdate(JSON.parse(docData.data), docData.updatedAt);
+          } catch (e) {}
+        }
+      }, (err) => {
+        if (typeof onError === 'function') onError(err);
+      });
+      return true;
+    };
+
+    window.cloudStopWatch = () => {
+      if (activeUnsubscribe) {
+        activeUnsubscribe();
+        activeUnsubscribe = null;
+      }
+    };
+  </script>
+
   <script>
     // ==================== GLOBAL STATE ====================
     const STORAGE_KEY_VAULT = 'geo_exam_pro_vault_v1';
@@ -366,18 +453,24 @@
     let activeVariantCode = '1001';
     let submissions = JSON.parse(localStorage.getItem(STORAGE_KEY_RESULTS) || '[]');
     let savedVault = JSON.parse(localStorage.getItem(STORAGE_KEY_VAULT) || '[]');
-
+    let realtimeSyncEnabled = false;
+    let isApplyingRemoteSync = false;
+    let realtimePushTimer = null;
+    let realtimeLastSyncText = '';
+    let uploadedSourceFiles = [];
+    let isExamLinkOpen = localStorage.getItem('geo_exam_pro_link_open') !== 'false';
+    let examScoring = JSON.parse(localStorage.getItem('geo_exam_pro_scoring') || '{"p1":0.25,"p2":1,"p3":0.25}');
+    let warriorStudentName = 'Thí sinh tự do';
+    let warriorStudentClass = 'Tự luyện';
+    let warriorSubmitted = false;
     let warriorTimerInterval = null;
     let warriorSecondsLeft = 50 * 60;
-    let warriorSubmitted = false;
     let warriorAntiCheatActive = false;
-    let warriorStudentName = 'Thí sinh tự do';
-    let warriorStudentClass = '12A1';
+    let embeddedWebhookUrl = '';
     let studentAnswers = { p1: {}, p2: {}, p3: {} };
-    let uploadedSourceFiles = [];
 
     function handleSourceFileSelect(event) {
-      const files = Array.from(event.target.files || []);
+      const files = Array.from(event.target?.files || []);
       processUploadedSourceFiles(files);
       event.target.value = '';
     }
@@ -772,17 +865,25 @@
     function pickRandomVariantCode() {
       const cur = parallelExams[activeSourceIndex];
       if (!cur) return;
-      const codes = Object.keys(cur.variants);
-      if (!codes.length) return;
-      let next = codes[Math.floor(Math.random() * codes.length)];
-      if (codes.length > 1 && next === activeVariantCode) {
-        const others = codes.filter(c => c !== activeVariantCode);
-        next = others[Math.floor(Math.random() * others.length)];
+      const oldCodes = Object.keys(cur.variants);
+      const count = Math.max(1, oldCodes.length);
+      const newVariants = {};
+      const used = new Set(oldCodes);
+      for (let i = 0; i < count; i++) {
+        let randCode;
+        let tries = 0;
+        do {
+          randCode = String(Math.floor(1000 + Math.random() * 9000));
+          tries++;
+        } while (used.has(randCode) && tries < 200);
+        used.add(randCode);
+        newVariants[randCode] = { code: randCode };
       }
-      activeVariantCode = next;
+      cur.variants = newVariants;
+      activeVariantCode = Object.keys(newVariants)[0];
       updateParallelSelectors();
       renderAllTeacherViews();
-      showToast(`Đã chọn ngẫu nhiên mã đề: ${next}`);
+      showToast(`Đã tạo ngẫu nhiên ${count} mã đề trộn mới: ${Object.keys(newVariants).join(', ')}`);
     }
 
     function toggleRenameVariantBox() {
@@ -908,16 +1009,23 @@
             </tr>
           </table>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <div><b>Họ, tên thí sinh:</b> .......................................... <b>SBD:</b> ................</div>
+            <div><b>Họ, tên thí sinh:</b> .......................................... <b>Số báo danh:</b> ................</div>
             <div style="border:2px solid #000;padding:2px 10px;font-weight:bold;">Mã đề thi ${code}</div>
           </div>
-          <div style="font-weight:bold;margin-top:10px;text-transform:uppercase;">PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn.</div>
+          <div style="font-weight:bold;margin-top:10px;">PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn. <span style="font-weight:normal;font-style:italic;">Thí sinh trả lời từ câu 1 đến câu ${exam.p1.length}. Mỗi câu hỏi thí sinh chỉ chọn một phương án.</span></div>
           <div style="margin-top:6px;">${p1}</div>
-          <div style="font-weight:bold;margin-top:12px;text-transform:uppercase;">PHẦN II. Câu trắc nghiệm đúng sai.</div>
+          <div style="font-weight:bold;margin-top:12px;">PHẦN II. Câu trắc nghiệm đúng sai. <span style="font-weight:normal;font-style:italic;">Thí sinh trả lời từ câu 1 đến câu ${exam.p2.length}. Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn đúng hoặc sai.</span></div>
           <div style="margin-top:6px;">${p2}</div>
-          <div style="font-weight:bold;margin-top:12px;text-transform:uppercase;">PHẦN III. Câu trắc nghiệm trả lời ngắn.</div>
+          <div style="font-weight:bold;margin-top:12px;">PHẦN III. Câu trắc nghiệm trả lời ngắn. <span style="font-weight:normal;font-style:italic;">Thí sinh trả lời từ câu 1 đến câu ${exam.p3.length}.</span></div>
           <div style="margin-top:6px;">${p3}</div>
-          <div style="text-align:center;font-weight:bold;margin-top:18px;">--- HẾT ---</div>
+          <div style="text-align:center;font-weight:bold;margin-top:18px;">——— HẾT ———</div>
+          <div style="text-align:center;font-size:11pt;font-style:italic;margin-top:6px;">- Thí sinh không được sử dụng tài liệu (trừ Atlat Địa lí Việt Nam nếu quy định).<br/>- Cán bộ coi thi không giải thích gì thêm.</div>
+          <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:11pt;text-align:center;">
+            <tr>
+              <td style="width:50%;"><b>Cán bộ coi thi số 1</b><br/><i>(Ký và ghi rõ họ tên)</i><br/><br/><br/></td>
+              <td style="width:50%;"><b>Cán bộ coi thi số 2</b><br/><i>(Ký và ghi rõ họ tên)</i><br/><br/><br/></td>
+            </tr>
+          </table>
         </div>
       `;
     }
@@ -933,8 +1041,38 @@
       // Tab 2: Answers
       const ansEl = document.getElementById('tabContent-answers');
       if (ansEl) {
+        const totalP1 = exam.p1.length * examScoring.p1;
+        const totalP2 = exam.p2.length * examScoring.p2;
+        const totalP3 = exam.p3.length * examScoring.p3;
+        const grandTotal = totalP1 + totalP2 + totalP3;
         ansEl.innerHTML = `
-          <h3 class="font-bold text-base mb-3">Bảng Đáp Án — ${exam.sourceName} (Mã đề ${activeVariantCode})</h3>
+          <h3 class="font-bold text-base mb-3">Bảng Đáp Án & Quy Đổi Điểm Chuẩn Bộ GD&ĐT — ${exam.sourceName} (Mã đề ${activeVariantCode})</h3>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-4 text-xs text-amber-950 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-bold">⚖️ Điều chỉnh thang điểm (Mặc định chuẩn Bộ GD&ĐT — GDPT 2018):</div>
+              <button type="button" onclick="resetDefaultScoring()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 font-semibold text-[11px]">↺ Mặc định Bộ GD&ĐT</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label class="flex items-center justify-between gap-2 bg-white border border-amber-200 rounded-lg px-2.5 py-1.5">
+                <span class="font-semibold">Phần I (đ/câu):</span>
+                <input type="number" step="0.05" min="0" value="${examScoring.p1}" onchange="updateExamScoring('p1', this.value)" class="w-16 px-2 py-0.5 border border-slate-300 rounded text-right font-mono font-bold" />
+              </label>
+              <label class="flex items-center justify-between gap-2 bg-white border border-amber-200 rounded-lg px-2.5 py-1.5">
+                <span class="font-semibold">Phần II (đ/câu):</span>
+                <input type="number" step="0.1" min="0" value="${examScoring.p2}" onchange="updateExamScoring('p2', this.value)" class="w-16 px-2 py-0.5 border border-slate-300 rounded text-right font-mono font-bold" />
+              </label>
+              <label class="flex items-center justify-between gap-2 bg-white border border-amber-200 rounded-lg px-2.5 py-1.5">
+                <span class="font-semibold">Phần III (đ/câu):</span>
+                <input type="number" step="0.05" min="0" value="${examScoring.p3}" onchange="updateExamScoring('p3', this.value)" class="w-16 px-2 py-0.5 border border-slate-300 rounded text-right font-mono font-bold" />
+              </label>
+            </div>
+            <div class="text-[11px] flex flex-wrap gap-x-4 gap-y-1">
+              <span>• <b>Phần I:</b> ${exam.p1.length} câu = <b>${totalP1.toFixed(2)} đ</b></span>
+              <span>• <b>Phần II:</b> ${exam.p2.length} câu = <b>${totalP2.toFixed(2)} đ</b> (1 ý: 10% • 2 ý: 25% • 3 ý: 50% • 4 ý: 100%)</span>
+              <span>• <b>Phần III:</b> ${exam.p3.length} câu = <b>${totalP3.toFixed(2)} đ</b></span>
+              <span class="text-teal-800 font-bold">⇒ Tổng: ${grandTotal.toFixed(2)} đ</span>
+            </div>
+          </div>
           <div class="space-y-3 text-xs">
             <div>
               <div class="font-bold text-slate-700 mb-1">Phần I (Trắc nghiệm nhiều lựa chọn):</div>
@@ -963,13 +1101,16 @@
             <h3 class="font-extrabold text-base text-slate-800 uppercase tracking-tight">PHÒNG THI ONLINE TẠI NHÀ & CHẤM ĐIỂM TỰ ĐỘNG</h3>
             <div class="text-xs text-slate-500">Mã phòng thi: <b class="text-teal-700 font-mono">GEO-613372</b> • Tự động khóa bài khi thoát tab hoặc mở AI</div>
             <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="toggleExamLinkOpen()" class="px-3.5 py-2 rounded-full text-white text-xs font-bold shadow transition ${isExamLinkOpen ? 'bg-teal-600 hover:bg-teal-700' : 'bg-rose-600 hover:bg-rose-700'}">
+                ${isExamLinkOpen ? '🔓 Link đang MỞ (Bấm để Đóng)' : '🔒 Link đã ĐÓNG (Bấm để Mở)'}
+              </button>
               <button onclick="switchMainMode('warrior')" class="px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">
                 ↗ Mở thử Web Thi
               </button>
               <button onclick="exportCurrentExamWord()" class="px-3.5 py-2 rounded-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold shadow">
                 ⬇ Tải file Web Thi (.HTML)
               </button>
-              <button onclick="showToast('Đang xuất bảng điểm lớp...')" class="px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
+              <button onclick="exportSubmissionsCSV()" class="px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
                 📊 Xuất Bảng Điểm Lớp
               </button>
             </div>
@@ -1058,6 +1199,14 @@
           </div>
 
           <!-- Bảng Điểm 10 cột (giống ảnh 1 & 2) -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-slate-700">📋 Danh sách thống kê điểm (${submissions.length} học sinh)</div>
+            ${submissions.length > 0 ? `
+              <button type="button" onclick="clearAllSubmissions()" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition">
+                🗑️ Xóa toàn bộ bảng điểm
+              </button>
+            ` : ''}
+          </div>
           <div class="overflow-x-auto rounded-xl border border-slate-200">
             <table class="w-full text-xs border-collapse">
               <thead class="bg-[#0f172a] text-white">
@@ -1072,11 +1221,12 @@
                   <th class="p-2.5 text-amber-400">Tổng điểm</th>
                   <th class="p-2.5">Trạng thái</th>
                   <th class="p-2.5">Thời gian nộp</th>
+                  <th class="p-2.5">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 ${submissions.length === 0
-                  ? '<tr><td colspan="10" class="p-5 text-center text-slate-400 italic">Chưa có bài nộp nào. Hãy gửi Link Web Thi Online hoặc tệp .HTML cho học sinh làm bài tại nhà.</td></tr>'
+                  ? '<tr><td colspan="11" class="p-5 text-center text-slate-400 italic">Chưa có bài nộp nào. Hãy gửi Link Web Thi Online hoặc tệp .HTML cho học sinh làm bài tại nhà.</td></tr>'
                   : submissions.map((s, i) => `
                     <tr class="border-b hover:bg-slate-50">
                       <td class="p-2">${i + 1}</td>
@@ -1089,6 +1239,11 @@
                       <td class="p-2 text-center font-bold text-teal-700">${s.score}</td>
                       <td class="p-2 text-center">${s.status}</td>
                       <td class="p-2 text-center text-slate-500">${s.time || '-'}</td>
+                      <td class="p-2 text-center">
+                        <button type="button" onclick="deleteSubmission(${i})" title="Xóa dòng này" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px] transition">
+                          🗑️ Xóa
+                        </button>
+                      </td>
                     </tr>
                   `).join('')}
               </tbody>
@@ -1143,22 +1298,63 @@
       `;
 
       // Tab 6: Vault & Cloud Sync
+      const savedTeacherKey = localStorage.getItem('geo_exam_pro_teacher_key') || '';
+      const savedHookVault = localStorage.getItem(STORAGE_KEY_WEBHOOK) || '';
       document.getElementById('tabContent-vault').innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-bold text-base">Kho Lớp & Đồng Bộ Đám Mây (Google Sheet)</h3>
-          <button onclick="saveCurrentExamToVault()" class="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-bold">💾 Lưu đề hiện tại</button>
+          <h3 class="font-bold text-base">Kho Lớp & Đồng Bộ Đám Mây (Đổi máy vẫn giữ dữ liệu)</h3>
+          <button onclick="saveCurrentExamToVault()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">💾 Lưu đề hiện tại vào Kho</button>
         </div>
 
-        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-xs">
-          <div class="font-bold text-amber-900">Hướng dẫn khắc phục lỗi "Không tìm thấy hàm tập lệnh: doGet":</div>
-          <ol class="list-decimal ml-4 space-y-1 text-amber-900">
-            <li>Bấm nút <b>Copy mã Đám mây (doPost + doGet)</b> bên dưới.</li>
-            <li>Mở <b>Google Sheet → Tiện ích mở rộng → Apps Script</b>, dán đè toàn bộ code mới rồi bấm <b>Lưu</b>.</li>
-            <li>Bấm <b>Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới → Triển khai</b>.</li>
-          </ol>
-          <button onclick="copyCloudSyncAppsScript()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">
-            📋 Copy mã Đám mây (doPost + doGet)
-          </button>
+        <!-- 1. Đồng bộ siêu đơn giản chỉ với Mã Giáo viên -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-3 text-xs">
+          <div class="font-bold text-emerald-900">☁️ Đồng bộ Đám mây siêu đơn giản (Chỉ cần 1 Mã Giáo viên)</div>
+          <p class="text-[11px] text-emerald-800">Thầy/cô chỉ cần nhập (hoặc tạo nhanh) <b>1 Mã Giáo viên</b> rồi bấm <b>Lưu lên Đám mây</b>. Sang máy khác, chỉ cần nhập đúng mã đó và bấm <b>Mở dữ liệu bằng Mã</b> là lấy lại toàn bộ đề thi, kho đề & bảng điểm cũ!</p>
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="flex-1 min-w-[200px]">
+              <label class="block text-[10px] font-bold text-emerald-900 mb-1">Mã Giáo viên (VD: GV-12A hoặc SĐT):</label>
+              <input id="cloudTeacherKeyInput" value="${savedTeacherKey}" onchange="localStorage.setItem('geo_exam_pro_teacher_key', this.value.trim())" placeholder="VD: GV-DIA-12" class="w-full px-3 py-2 border border-emerald-300 rounded-lg bg-white font-mono text-sm font-bold text-emerald-900" />
+            </div>
+            <button type="button" onclick="const k='GV-'+Math.floor(1000+Math.random()*9000); document.getElementById('cloudTeacherKeyInput').value=k; localStorage.setItem('geo_exam_pro_teacher_key', k); showToast('Đã tạo mã: '+k);" class="px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold">
+              🎲 Tạo mã nhanh
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="pushAllDataToCloud()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm">
+              ☁️ Lưu lên Đám mây
+            </button>
+            <button onclick="pullAllDataFromCloud()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm">
+              📥 Mở dữ liệu bằng Mã
+            </button>
+            <button type="button" onclick="toggleRealtimeCloudSync()" class="px-4 py-2 rounded-lg font-bold shadow-sm transition ${realtimeSyncEnabled ? 'bg-teal-700 hover:bg-teal-800 text-white ring-2 ring-teal-300' : 'bg-white border border-teal-400 text-teal-800 hover:bg-teal-50'}">
+              ${realtimeSyncEnabled ? '🟢 Đang BẬT Đồng bộ thời gian thực' : '⚡ Bật Đồng bộ thời gian thực (2 máy)'}
+            </button>
+          </div>
+          ${realtimeSyncEnabled ? `<div class="text-[11px] font-semibold text-teal-800 bg-white/80 border border-teal-200 rounded-lg px-3 py-1.5">📡 Đang lắng nghe tự động theo mã <b>${savedTeacherKey}</b>${realtimeLastSyncText ? ` • Cập nhật gần nhất: ${realtimeLastSyncText}` : ' — Mọi thao tác trên máy 1 sẽ tự động nhảy sang máy 2!'}</div>` : ''}
+          <details class="pt-1">
+            <summary class="text-[11px] font-semibold text-emerald-800 cursor-pointer">⚙️ Cài đặt nâng cao (URL Google Sheet để đồng bộ giữa các máy khác nhau)</summary>
+            <div class="pt-2 space-y-2">
+              <input id="cloudWebhookVaultInput" value="${savedHookVault}" onchange="localStorage.setItem('${STORAGE_KEY_WEBHOOK}', this.value.trim())" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-1.5 border border-emerald-300 rounded-lg bg-white text-[11px]" />
+              <button onclick="copyCloudSyncAppsScript()" class="px-3 py-1.5 rounded-lg bg-white border border-emerald-400 text-emerald-900 font-bold hover:bg-emerald-100 text-[11px]">
+                📋 Copy mã Apps Script (doPost + doGet)
+              </button>
+            </div>
+          </details>
+        </div>
+
+        <!-- 2. Sao lưu & Khôi phục nhanh bằng file .JSON -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-xs">
+          <div class="font-bold text-slate-800">💾 Cách 2: Siêu đơn giản — Sao lưu bằng 1 tệp (.JSON) gửi Zalo</div>
+          <p class="text-[11px] text-slate-600">Không cần cài Google Sheet! Xuất 1 tệp chứa toàn bộ đề & điểm gửi qua Zalo/Drive. Sang máy khác mở tệp đó lên là có lại y nguyên.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="exportFullBackupJson()" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold">
+              ⬇ Xuất tệp sao lưu (.JSON)
+            </button>
+            <label class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold cursor-pointer">
+              ⬆ Nhập tệp sao lưu (.JSON)
+              <input type="file" accept=".json" class="hidden" onchange="importFullBackupJson(event)" />
+            </label>
+          </div>
         </div>
 
         <div class="space-y-2">
@@ -1180,9 +1376,196 @@
       `;
     };
 
+    async function pushAllDataToCloud() {
+      const key = (document.getElementById('cloudTeacherKeyInput')?.value || localStorage.getItem('geo_exam_pro_teacher_key') || '').trim();
+      const hook = (document.getElementById('cloudWebhookVaultInput')?.value || localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
+      if (!key) {
+        showToast('Vui lòng nhập hoặc bấm "Tạo mã nhanh" để có Mã Giáo viên!', 'warn');
+        return;
+      }
+      localStorage.setItem('geo_exam_pro_teacher_key', key);
+      const payload = {
+        parallelExams,
+        savedVault,
+        submissions,
+        isExamLinkOpen,
+        examScoring,
+        updatedAt: new Date().toLocaleString('vi-VN')
+      };
+      // Luôn lưu dự phòng theo Mã Giáo viên ngay trên máy hiện tại
+      try {
+        localStorage.setItem('geo_exam_cloud_local_' + key, JSON.stringify(payload));
+      } catch (e) {}
+
+      // Ưu tiên lưu trực tiếp lên Đám mây (không cần Google Sheet)
+      if (typeof window.cloudSaveByTeacherCode === 'function') {
+        try {
+          const ok = await window.cloudSaveByTeacherCode(key, payload);
+          if (ok) {
+            realtimeLastSyncText = new Date().toLocaleTimeString('vi-VN');
+            showToast(`Đã lưu lên Đám mây thành công! Sang máy khác chỉ cần nhập mã "${key}".`, 'success');
+            return;
+          }
+        } catch (e) {
+          // fallback sang Google Sheet nếu có
+        }
+      }
+
+      if (!hook) {
+        showToast(`Đã lưu dữ liệu theo mã "${key}" trên máy này! (Dùng file .JSON hoặc dán URL Google Sheet nếu muốn đồng bộ ngoài môi trường này)`, 'success');
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY_WEBHOOK, hook);
+      try {
+        showToast('Đang đẩy toàn bộ dữ liệu lên Đám mây...');
+        await fetch(hook, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'save', teacherCode: key, data: payload })
+        });
+        showToast(`Đã lưu lên Đám mây! Sang máy khác nhập mã "${key}" để tải về.`, 'success');
+      } catch (e) {
+        showToast('Không thể kết nối Google Sheet! Kiểm tra lại URL Web App.', 'error');
+      }
+    }
+
+    async function pullAllDataFromCloud() {
+      const key = (document.getElementById('cloudTeacherKeyInput')?.value || localStorage.getItem('geo_exam_pro_teacher_key') || '').trim();
+      const hook = (document.getElementById('cloudWebhookVaultInput')?.value || localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
+      if (!key) {
+        showToast('Vui lòng nhập Mã Giáo viên để mở dữ liệu!', 'warn');
+        return;
+      }
+      localStorage.setItem('geo_exam_pro_teacher_key', key);
+      const applyLoadedData = (d) => {
+        isApplyingRemoteSync = true;
+        if (Array.isArray(d)) {
+          parallelExams = d;
+        } else {
+          if (Array.isArray(d.parallelExams) && d.parallelExams.length) parallelExams = d.parallelExams;
+          if (Array.isArray(d.savedVault)) savedVault = d.savedVault;
+          if (Array.isArray(d.submissions)) submissions = d.submissions;
+          if (typeof d.isExamLinkOpen === 'boolean') {
+            isExamLinkOpen = d.isExamLinkOpen;
+            localStorage.setItem('geo_exam_pro_link_open', String(isExamLinkOpen));
+          }
+          if (d.examScoring && typeof d.examScoring === 'object') {
+            examScoring = { ...examScoring, ...d.examScoring };
+            localStorage.setItem('geo_exam_pro_scoring', JSON.stringify(examScoring));
+          }
+        }
+        localStorage.setItem(STORAGE_KEY_VAULT, JSON.stringify(savedVault));
+        localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(submissions));
+        activeSourceIndex = Math.min(activeSourceIndex, Math.max(0, parallelExams.length - 1));
+        if (!parallelExams[activeSourceIndex]?.variants?.[activeVariantCode]) {
+          activeVariantCode = Object.keys(parallelExams[activeSourceIndex]?.variants || {})[0] || '1001';
+        }
+        updateParallelSelectors();
+        renderAllTeacherViews();
+        isApplyingRemoteSync = false;
+      };
+
+      // Ưu tiên tải trực tiếp từ Đám mây (không cần Google Sheet)
+      if (typeof window.cloudLoadByTeacherCode === 'function') {
+        try {
+          const cloudData = await window.cloudLoadByTeacherCode(key);
+          if (cloudData) {
+            applyLoadedData(cloudData);
+            if (typeof window.cloudWatchByTeacherCode === 'function') {
+              realtimeSyncEnabled = true;
+              window.cloudWatchByTeacherCode(key, (remoteData) => {
+                realtimeLastSyncText = new Date().toLocaleTimeString('vi-VN');
+                applyLoadedData(remoteData);
+                showToast('⚡ Đã tự động cập nhật thay đổi từ máy kia!', 'success');
+              }, () => {
+                showToast('Mất kết nối đồng bộ thời gian thực.', 'warn');
+              });
+            }
+            showToast(`Đã tải & bật đồng bộ thời gian thực theo mã "${key}"!`, 'success');
+            return;
+          }
+        } catch (e) {
+          // fallback sang Google Sheet hoặc bộ nhớ máy
+        }
+      }
+
+      if (!hook) {
+        const localRaw = localStorage.getItem('geo_exam_cloud_local_' + key);
+        if (localRaw) {
+          applyLoadedData(JSON.parse(localRaw));
+          showToast(`Đã mở lại dữ liệu của mã "${key}" trên máy này!`, 'success');
+        } else {
+          showToast(`Chưa tìm thấy dữ liệu cho mã "${key}".`, 'warn');
+        }
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY_WEBHOOK, hook);
+      try {
+        showToast('Đang tải dữ liệu từ Đám mây về máy...');
+        const res = await fetch(`${hook}?action=load&teacherCode=${encodeURIComponent(key)}`);
+        const json = await res.json();
+        if (json && json.data) {
+          applyLoadedData(json.data);
+          showToast('Đã tải toàn bộ dữ liệu từ Đám mây về máy này!', 'success');
+        } else {
+          showToast(`Không tìm thấy dữ liệu cho mã "${key}"!`, 'warn');
+        }
+      } catch (e) {
+        showToast('Không thể tải dữ liệu từ Google Sheet! Kiểm tra lại URL Web App (có doGet).', 'error');
+      }
+    }
+
+    function exportFullBackupJson() {
+      const payload = {
+        parallelExams,
+        savedVault,
+        submissions,
+        exportedAt: new Date().toLocaleString('vi-VN')
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `GEO-EXAM-BACKUP-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('Đã xuất tệp sao lưu (.JSON) — hãy gửi qua Zalo để dùng trên máy khác!', 'success');
+    }
+
+    function importFullBackupJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const d = JSON.parse(String(e.target?.result || '{}'));
+          if (Array.isArray(d.parallelExams) && d.parallelExams.length) parallelExams = d.parallelExams;
+          if (Array.isArray(d.savedVault)) savedVault = d.savedVault;
+          if (Array.isArray(d.submissions)) submissions = d.submissions;
+          localStorage.setItem(STORAGE_KEY_VAULT, JSON.stringify(savedVault));
+          localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(submissions));
+          activeSourceIndex = 0;
+          activeVariantCode = Object.keys(parallelExams[0]?.variants || {})[0] || '1001';
+          updateParallelSelectors();
+          renderAllTeacherViews();
+          showToast('Đã khôi phục toàn bộ dữ liệu từ tệp sao lưu .JSON!', 'success');
+        } catch (err) {
+          showToast('Tệp sao lưu .JSON không hợp lệ!', 'error');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+      event.target.value = '';
+    }
+
     function buildAllSourcesMergedUrl() {
-      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(parallelExams))));
-      return `${location.origin}${location.pathname}#examPool=${payload}`;
+      try {
+        const hook = (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
+        const payload = { exams: parallelExams, webhookUrl: hook, isOpen: isExamLinkOpen, scoring: examScoring };
+        const json = JSON.stringify(payload);
+        const encoded = btoa(unescape(encodeURIComponent(json)));
+        return `${location.origin}${location.pathname}#examPool=${encoded}`;
+      } catch (e) {
+        return `${location.origin}${location.pathname}`;
+      }
     }
 
     function getShortExamCode() {
@@ -1295,7 +1678,8 @@
           cls: match[2].trim(),
           code: match[3].trim(),
           score: match[4].trim(),
-          status: match[5].trim()
+          status: match[5].trim(),
+          time: new Date().toLocaleString('vi-VN')
         });
         count++;
       }
@@ -1308,6 +1692,30 @@
       }
     }
 
+    function deleteSubmission(index) {
+      if (index < 0 || index >= submissions.length) return;
+      const removed = submissions.splice(index, 1)[0];
+      localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(submissions));
+      renderAllTeacherViews();
+      showToast(`Đã xóa kết quả của ${removed?.name || 'học sinh'}!`);
+    }
+
+    let clearAllPending = false;
+    function clearAllSubmissions() {
+      if (!submissions.length) return;
+      if (!clearAllPending) {
+        clearAllPending = true;
+        showToast('Bấm "Xóa toàn bộ bảng điểm" thêm 1 lần nữa để xác nhận xóa tất cả!', 'warn');
+        setTimeout(() => { clearAllPending = false; }, 4000);
+        return;
+      }
+      clearAllPending = false;
+      submissions = [];
+      localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(submissions));
+      renderAllTeacherViews();
+      showToast('Đã xóa toàn bộ danh sách điểm!');
+    }
+
     function exportCurrentExamWord() {
       const exam = parallelExams[activeSourceIndex];
       if (!exam) return;
@@ -1318,6 +1726,36 @@
       a.download = `De-Dia-Li-${activeVariantCode}.doc`;
       a.click();
       showToast('Đã xuất tệp Word (.DOC) chuẩn A4!');
+    }
+
+    function exportSubmissionsCSV() {
+      if (!submissions || submissions.length === 0) {
+        showToast('Chưa có bài nộp nào để xuất bảng điểm!', 'warn');
+        return;
+      }
+      const headers = ['STT', 'Họ và tên thí sinh', 'Lớp / SBD', 'Mã đề', 'Phần I', 'Phần II', 'Phần III', 'Tổng điểm', 'Trạng thái', 'Thời gian nộp'];
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = submissions.map((s, i) => [
+        i + 1,
+        s.name || '',
+        s.cls || '',
+        s.code || '',
+        s.p1 ?? '-',
+        s.p2 ?? '-',
+        s.p3 ?? '-',
+        s.score ?? '',
+        s.status || '',
+        s.time || '-'
+      ].map(esc).join(','));
+      const csvContent = '\ufeff' + [headers.map(esc).join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Bang-Diem-Lop-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(`Đã xuất bảng điểm (${submissions.length} học sinh) ra tệp Excel/CSV!`);
     }
 
     // ==================== WARRIOR EXAM LOGIC ====================
@@ -1435,30 +1873,34 @@
         const picked = studentAnswers.p1[i];
         const pickedLabel = picked !== undefined ? 'ABCD'[picked] : 'Bỏ trống';
         const isOk = picked === q.ans;
-        if (isOk) p1Score += 1;
+        if (isOk) p1Score += examScoring.p1;
         return `C${i + 1}:${pickedLabel}${isOk ? '(✓)' : '(✗)'}`;
       }).join(', ');
 
       const p2Details = exam.p2.map((q, i) => {
+        let correctCnt = 0;
         const stList = q.statements.map((s, si) => {
           const val = studentAnswers.p2[`${i}_${si}`];
           const valLabel = val === true ? 'Đ' : val === false ? 'S' : '-';
           const isOk = val === s.ans;
-          if (isOk) p2Score += 0.25;
+          if (isOk) correctCnt++;
           return `${'abcd'[si]}:${valLabel}${isOk ? '✓' : '✗'}`;
         }).join(' ');
+        const ratio = correctCnt === 4 ? 1 : correctCnt === 3 ? 0.5 : correctCnt === 2 ? 0.25 : correctCnt === 1 ? 0.1 : 0;
+        p2Score += examScoring.p2 * ratio;
         return `C${i + 1}[${stList}]`;
       }).join('; ');
 
       const p3Details = exam.p3.map((q, i) => {
         const val = String(studentAnswers.p3[i] || '').trim();
         const isOk = val === String(q.ans).trim();
-        if (isOk) p3Score += 1;
+        if (isOk) p3Score += examScoring.p3;
         return `C${i + 1}:${val || 'Trống'}${isOk ? '(✓)' : '(✗)'}`;
       }).join(', ');
 
-      const maxPts = Math.max(1, exam.p1.length + exam.p2.length + exam.p3.length);
-      const score = (((p1Score + p2Score + p3Score) / maxPts) * 10).toFixed(2);
+      const totalEarned = p1Score + p2Score + p3Score;
+      const maxPts = Math.max(0.01, exam.p1.length * examScoring.p1 + exam.p2.length * examScoring.p2 + exam.p3.length * examScoring.p3);
+      const score = totalEarned.toFixed(2);
       const status = isViolation ? (reason || 'Vi phạm quy chế') : (reason || 'Đã nộp bài');
       const zaloCode = `GEO-RES-${warriorStudentName}|${warriorStudentClass}|${activeVariantCode}|${score}|${status}`;
 
@@ -1467,9 +1909,9 @@
         name: warriorStudentName,
         cls: warriorStudentClass,
         code: activeVariantCode,
-        p1: p1Score,
+        p1: p1Score.toFixed(2),
         p2: p2Score.toFixed(2),
-        p3: p3Score,
+        p3: p3Score.toFixed(2),
         score,
         status,
         time: submittedAt
@@ -1477,7 +1919,7 @@
       localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(submissions));
 
       // Gửi điểm & toàn bộ bài làm chi tiết tự động về Google Sheet (Webhook)
-      const hook = (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
+      const hook = (embeddedWebhookUrl || localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
       if (hook) {
         fetch(hook, {
           method: 'POST',
@@ -1488,9 +1930,9 @@
             studentClass: warriorStudentClass,
             examSource: exam.sourceName || '',
             examCode: activeVariantCode,
-            p1: p1Score,
+            p1: p1Score.toFixed(2),
             p2: p2Score.toFixed(2),
-            p3: p3Score,
+            p3: p3Score.toFixed(2),
             totalScore: score,
             violation: status,
             p1Answers: p1Details,
@@ -1507,7 +1949,7 @@
       const banner = document.getElementById('warriorResultBanner');
       banner.classList.remove('hidden');
       banner.innerHTML = `
-        <div class="font-extrabold text-lg text-emerald-900">🎉 Kết quả: ${score} / 10 điểm — ${status}</div>
+        <div class="font-extrabold text-lg text-emerald-900">🎉 Kết quả: ${score} / ${maxPts.toFixed(2)} điểm — ${status}</div>
         <div class="text-xs text-slate-700">Copy dòng mã bên dưới gửi vào nhóm Zalo lớp để thầy/cô nhập điểm tự động:</div>
         <div class="flex flex-wrap gap-2">
           <input id="zaloResultCodeBox" readonly value="${zaloCode}" class="flex-1 px-3 py-2 text-xs font-mono bg-white border border-emerald-400 rounded-lg" />
@@ -1530,11 +1972,18 @@
       }
       warriorStudentName = name;
       warriorStudentClass = cls;
+      warriorSubmitted = false;
+      studentAnswers = { p1: {}, p2: {}, p3: {} };
 
-      // Tự động bốc ngẫu nhiên nguồn & mã đề
-      activeSourceIndex = Math.floor(Math.random() * parallelExams.length);
-      const codes = Object.keys(parallelExams[activeSourceIndex].variants);
-      activeVariantCode = codes[Math.floor(Math.random() * codes.length)];
+      // Chọn ngẫu nhiên 1 Nguồn đề và 1 Mã đề trong bộ đề
+      if (parallelExams.length > 0) {
+        activeSourceIndex = Math.floor(Math.random() * parallelExams.length);
+        const codes = Object.keys(parallelExams[activeSourceIndex].variants || {});
+        if (codes.length > 0) {
+          activeVariantCode = codes[Math.floor(Math.random() * codes.length)];
+        }
+        warriorSecondsLeft = (parallelExams[activeSourceIndex].duration || 50) * 60;
+      }
 
       document.getElementById('studentEntryGate').classList.add('hidden');
       document.getElementById('warriorExamRoom').classList.remove('hidden');
@@ -1542,63 +1991,90 @@
       startWarriorTimer();
     }
 
-    function copyCloudSyncAppsScript() {
-      const code = `function doPost(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var d = JSON.parse(e.postData.contents);
-  if (d.action === 'save' && d.teacherCode) {
-    var sh = ss.getSheetByName('CloudVault') || ss.insertSheet('CloudVault');
-    sh.appendRow([new Date(), d.teacherCode, JSON.stringify(d.data)]);
-    return ContentService.createTextOutput(JSON.stringify({status:'ok'})).setMimeType(ContentService.MimeType.JSON);
-  }
-  var sheet = ss.getSheetByName('DiemThi') || ss.getSheets()[0];
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['Thời gian', 'Họ tên', 'Lớp', 'Nguồn đề', 'Mã đề', 'Điểm P1', 'Điểm P2', 'Điểm P3', 'Tổng điểm', 'Trạng thái', 'Bài làm P1', 'Bài làm P2', 'Bài làm P3']);
-  }
-  sheet.appendRow([new Date(), d.studentName, d.studentClass, d.examSource, d.examCode, d.p1, d.p2, d.p3, d.totalScore, d.violation, d.p1Answers, d.p2Answers, d.p3Answers]);
-  return ContentService.createTextOutput('OK');
-}
+    function scheduleRealtimePush() {
+      if (!realtimeSyncEnabled || isApplyingRemoteSync) return;
+      const key = (document.getElementById('cloudTeacherKeyInput')?.value || localStorage.getItem('geo_exam_pro_teacher_key') || '').trim();
+      if (!key || typeof window.cloudSaveByTeacherCode !== 'function') return;
+      clearTimeout(realtimePushTimer);
+      realtimePushTimer = setTimeout(async () => {
+        try {
+          const payload = {
+            parallelExams,
+            savedVault,
+            submissions,
+            isExamLinkOpen,
+            examScoring,
+            updatedAt: new Date().toLocaleString('vi-VN')
+          };
+          const ok = await window.cloudSaveByTeacherCode(key, payload);
+          if (ok) {
+            realtimeLastSyncText = new Date().toLocaleTimeString('vi-VN');
+          }
+        } catch (e) {}
+      }, 1200);
+    }
 
-function doGet(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var action = e.parameter.action || '';
-  var code = e.parameter.teacherCode || '';
-  if (action === 'load' && code) {
-    var sh = ss.getSheetByName('CloudVault');
-    if (sh) {
-      var rows = sh.getDataRange().getValues();
-      for (var i = rows.length - 1; i >= 1; i--) {
-        if (String(rows[i][1]) === code) {
-          return ContentService.createTextOutput(JSON.stringify({status:'ok', data: JSON.parse(rows[i][2])})).setMimeType(ContentService.MimeType.JSON);
-        }
+    function toggleRealtimeCloudSync() {
+      const key = (document.getElementById('cloudTeacherKeyInput')?.value || localStorage.getItem('geo_exam_pro_teacher_key') || '').trim();
+      if (!key) {
+        showToast('Vui lòng nhập hoặc tạo Mã Giáo viên trước khi bật đồng bộ thời gian thực!', 'warn');
+        return;
       }
-    }
-  }
-  return ContentService.createTextOutput(JSON.stringify({status:'ready', msg:'Webhook & Cloud Sync san sang!'})).setMimeType(ContentService.MimeType.JSON);
-}`;
-      const ta = document.createElement('textarea');
-      ta.value = code;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      showToast('Đã copy mã Apps Script đầy đủ (doPost + doGet)!', 'success');
+      localStorage.setItem('geo_exam_pro_teacher_key', key);
+      if (realtimeSyncEnabled) {
+        realtimeSyncEnabled = false;
+        if (typeof window.cloudStopWatch === 'function') window.cloudStopWatch();
+        renderAllTeacherViews();
+        showToast('Đã tắt đồng bộ thời gian thực.', 'warn');
+        return;
+      }
+      if (typeof window.cloudWatchByTeacherCode !== 'function') {
+        showToast('Môi trường hiện tại chưa kết nối Firebase!', 'error');
+        return;
+      }
+      realtimeSyncEnabled = true;
+      const started = window.cloudWatchByTeacherCode(key, (remoteData) => {
+        isApplyingRemoteSync = true;
+        if (Array.isArray(remoteData.parallelExams) && remoteData.parallelExams.length) parallelExams = remoteData.parallelExams;
+        if (Array.isArray(remoteData.savedVault)) savedVault = remoteData.savedVault;
+        if (Array.isArray(remoteData.submissions)) submissions = remoteData.submissions;
+        if (typeof remoteData.isExamLinkOpen === 'boolean') {
+          isExamLinkOpen = remoteData.isExamLinkOpen;
+          localStorage.setItem('geo_exam_pro_link_open', String(isExamLinkOpen));
+        }
+        if (remoteData.examScoring && typeof remoteData.examScoring === 'object') {
+          examScoring = { ...examScoring, ...remoteData.examScoring };
+          localStorage.setItem('geo_exam_pro_scoring', JSON.stringify(examScoring));
+        }
+        localStorage.setItem(STORAGE_KEY_VAULT, JSON.stringify(savedVault));
+        localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(submissions));
+        activeSourceIndex = Math.min(activeSourceIndex, Math.max(0, parallelExams.length - 1));
+        if (!parallelExams[activeSourceIndex]?.variants?.[activeVariantCode]) {
+          activeVariantCode = Object.keys(parallelExams[activeSourceIndex]?.variants || {})[0] || '1001';
+        }
+        realtimeLastSyncText = new Date().toLocaleTimeString('vi-VN');
+        updateParallelSelectors();
+        renderAllTeacherViews();
+        isApplyingRemoteSync = false;
+        showToast('⚡ Đã tự động cập nhật thay đổi từ máy kia!', 'success');
+      }, () => {
+        showToast('Lỗi lắng nghe đồng bộ thời gian thực!', 'error');
+      });
+      if (!started) {
+        realtimeSyncEnabled = false;
+        showToast('Chưa sẵn sàng kết nối Firebase — vui lòng thử lại sau vài giây.', 'warn');
+        return;
+      }
+      renderAllTeacherViews();
+      scheduleRealtimePush();
+      showToast(`Đã BẬT đồng bộ thời gian thực theo mã "${key}"!`, 'success');
     }
 
-    // ==================== BOOTSTRAP ====================
-    function lockStudentOnlyUI() {
-      const btnT = document.getElementById('modeBtnTeacher');
-      if (btnT) btnT.classList.add('hidden');
-      const btnW = document.getElementById('modeBtnWarrior');
-      if (btnW) btnW.textContent = '📝 Phòng Thi Học Sinh';
-      const tMode = document.getElementById('teacherMode');
-      if (tMode) tMode.classList.add('hidden');
-      const wMode = document.getElementById('warriorMode');
-      if (wMode) wMode.classList.remove('hidden');
-      document.getElementById('studentEntryGate').classList.remove('hidden');
-      document.getElementById('warriorExamRoom').classList.add('hidden');
-    }
-
+    const _origRenderAllTeacherViews = window.renderAllTeacherViews;
+    window.renderAllTeacherViews = function() {
+      _origRenderAllTeacherViews();
+      scheduleRealtimePush();
+    };
     window.addEventListener('DOMContentLoaded', async () => {
       initDefaultExams();
       const params = new URLSearchParams(location.search);
@@ -1624,7 +2100,21 @@ function doGet(e) {
       if (location.hash.startsWith('#examPool=')) {
         try {
           const decoded = decodeURIComponent(escape(atob(location.hash.replace('#examPool=', ''))));
-          parallelExams = JSON.parse(decoded);
+          const parsed = JSON.parse(decoded);
+          if (Array.isArray(parsed)) {
+            parallelExams = parsed;
+          } else {
+            parallelExams = parsed.exams || [];
+            if (parsed.webhookUrl) {
+              embeddedWebhookUrl = String(parsed.webhookUrl).trim();
+            }
+            if (typeof parsed.isOpen === 'boolean') {
+              isExamLinkOpen = parsed.isOpen;
+            }
+            if (parsed.scoring && typeof parsed.scoring === 'object') {
+              examScoring = { ...examScoring, ...parsed.scoring };
+            }
+          }
           lockStudentOnlyUI();
         } catch (err) {
           showToast('Link đề thi không hợp lệ!', 'error');
