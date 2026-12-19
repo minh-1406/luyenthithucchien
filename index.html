@@ -727,6 +727,37 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
     }
 
     // ====== RENDERERS ======
+    function switchMainMode(mode) {
+      const teacherView = document.getElementById('modeTeacherView');
+      const warriorView = document.getElementById('modeWarriorView');
+      const btnT = document.getElementById('btnModeTeacher');
+      const btnW = document.getElementById('btnModeWarrior');
+      if (mode === 'warrior') {
+        teacherView?.classList.add('hidden');
+        warriorView?.classList.remove('hidden');
+        if (btnT) btnT.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/20';
+        if (btnW) btnW.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-ocean-900 shadow';
+        renderWarriorExam();
+      } else {
+        warriorView?.classList.add('hidden');
+        teacherView?.classList.remove('hidden');
+        if (btnW) btnW.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/20';
+        if (btnT) btnT.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-ocean-900 shadow';
+        renderAllTeacherViews();
+      }
+    }
+
+    function switchTeacherTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.className = 'tab-btn px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200';
+      });
+      const targetPanel = document.getElementById(`tabContent-${tabId}`);
+      const targetBtn = document.getElementById(`tabBtn-${tabId}`);
+      if (targetPanel) targetPanel.classList.remove('hidden');
+      if (targetBtn) targetBtn.className = 'tab-btn px-3 py-2 rounded-xl text-xs font-extrabold bg-ocean-600 text-white shadow-sm';
+    }
+
     function renderAllTeacherViews() {
       updateParallelSelectors();
       renderCodePills();
