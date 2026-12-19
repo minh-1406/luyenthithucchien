@@ -79,11 +79,20 @@
             <input id="apiKeyInput" type="password" placeholder="Dán API Key của thầy/cô..." class="w-full px-3 py-1.5 text-xs border border-amber-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
           </div>
 
-          <div class="border-2 border-dashed border-slate-300 rounded-xl p-3 text-center bg-white/70 hover:bg-white transition">
+          <div
+            id="uploadDropZone"
+            onclick="document.getElementById('sourceFileInput').click()"
+            ondragover="event.preventDefault(); this.classList.add('border-teal-500','bg-teal-50/70');"
+            ondragleave="this.classList.remove('border-teal-500','bg-teal-50/70');"
+            ondrop="handleSourceFileDrop(event)"
+            class="border-2 border-dashed border-slate-300 rounded-xl p-3 text-center bg-white/70 hover:bg-teal-50/40 hover:border-teal-400 transition cursor-pointer select-none"
+          >
+            <input id="sourceFileInput" type="file" multiple accept=".txt,.csv,.json,.doc,.docx,.pdf,.xlsx,.xls,.ppt,.pptx" class="hidden" onchange="handleSourceFileSelect(event)" />
             <div class="text-teal-600 text-xl mb-1">☁️</div>
             <div class="text-xs font-bold text-slate-700">Kéo thả hoặc bấm tải lên tài liệu</div>
             <div class="text-[10px] text-slate-500">Hỗ trợ DOCX, PDF, XLSX, PPTX, TXT...</div>
           </div>
+          <div id="uploadedFilesList" class="space-y-1.5"></div>
 
           <div class="space-y-1">
             <div class="text-[11px] font-semibold text-slate-600">Chọn nhanh chuyên đề Địa lí 12 SGK:</div>
@@ -333,6 +342,64 @@
     let warriorStudentName = 'Thí sinh tự do';
     let warriorStudentClass = '12A1';
     let studentAnswers = { p1: {}, p2: {}, p3: {} };
+    let uploadedSourceFiles = [];
+
+    function handleSourceFileSelect(event) {
+      const files = Array.from(event.target.files || []);
+      processUploadedSourceFiles(files);
+      event.target.value = '';
+    }
+
+    function handleSourceFileDrop(event) {
+      event.preventDefault();
+      const zone = document.getElementById('uploadDropZone');
+      if (zone) zone.classList.remove('border-teal-500', 'bg-teal-50/70');
+      const files = Array.from(event.dataTransfer?.files || []);
+      processUploadedSourceFiles(files);
+    }
+
+    function processUploadedSourceFiles(files) {
+      if (!files.length) return;
+      files.forEach(file => {
+        uploadedSourceFiles.push({
+          name: file.name,
+          size: (file.size / 1024).toFixed(1) + ' KB'
+        });
+        if (/\.(txt|csv|json|md)$/i.test(file.name)) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const topicEl = document.getElementById('topicInput');
+            if (topicEl && e.target?.result) {
+              const snippet = String(e.target.result).slice(0, 1500);
+              topicEl.value = (topicEl.value ? topicEl.value + '\n' : '') + `[Từ file ${file.name}]: ${snippet}`;
+            }
+          };
+          reader.readAsText(file, 'UTF-8');
+        }
+      });
+      renderUploadedFilesList();
+      showToast(`Đã tải lên ${files.length} tài liệu!`);
+    }
+
+    function removeUploadedSourceFile(index) {
+      uploadedSourceFiles.splice(index, 1);
+      renderUploadedFilesList();
+    }
+
+    function renderUploadedFilesList() {
+      const listEl = document.getElementById('uploadedFilesList');
+      if (!listEl) return;
+      if (uploadedSourceFiles.length === 0) {
+        listEl.innerHTML = '';
+        return;
+      }
+      listEl.innerHTML = uploadedSourceFiles.map((f, i) => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px]">
+          <span class="truncate font-medium text-slate-700">📄 ${f.name} <span class="text-slate-400">(${f.size})</span></span>
+          <button type="button" onclick="removeUploadedSourceFile(${i})" class="text-rose-500 hover:text-rose-700 font-bold px-1">×</button>
+        </div>
+      `).join('');
+    }
 
     function stripOptionPrefix(str) {
       return String(str || '').replace(/^[A-Da-d][\.\)\:\-]\s*/, '').trim();
