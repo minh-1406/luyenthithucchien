@@ -367,9 +367,21 @@
     window.__geoClientId = CLIENT_SESSION_ID;
 
     async function initCloudStorage() {
-      if (typeof __firebase_config === 'undefined') return;
+      let firebaseConfig = null;
+      if (typeof __firebase_config !== 'undefined') {
+        try { firebaseConfig = JSON.parse(__firebase_config); } catch (e) {}
+      }
+      if (!firebaseConfig) {
+        const customRaw = localStorage.getItem('geo_exam_pro_custom_firebase') || '';
+        if (customRaw.trim()) {
+          try { firebaseConfig = JSON.parse(customRaw); } catch (e) {}
+        }
+      }
+      if (!firebaseConfig) {
+        cloudReady = false;
+        return;
+      }
       try {
-        const firebaseConfig = JSON.parse(__firebase_config);
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         cloudDb = getFirestore(app);
@@ -383,6 +395,11 @@
         cloudReady = false;
       }
     }
+
+    window.reinitCustomFirebase = async () => {
+      await initCloudStorage();
+      return cloudReady;
+    };
 
     initCloudStorage();
 
@@ -1332,11 +1349,17 @@
           </div>
           ${realtimeSyncEnabled ? `<div class="text-[11px] font-semibold text-teal-800 bg-white/80 border border-teal-200 rounded-lg px-3 py-1.5">📡 Đang lắng nghe tự động theo mã <b>${savedTeacherKey}</b>${realtimeLastSyncText ? ` • Cập nhật gần nhất: ${realtimeLastSyncText}` : ' — Mọi thao tác trên máy 1 sẽ tự động nhảy sang máy 2!'}</div>` : ''}
           <details class="pt-1">
-            <summary class="text-[11px] font-semibold text-emerald-800 cursor-pointer">⚙️ Cài đặt nâng cao (URL Google Sheet để đồng bộ giữa các máy khác nhau)</summary>
+            <summary class="text-[11px] font-semibold text-emerald-800 cursor-pointer">⚙️ Cài đặt nâng cao (Google Sheet / Firebase riêng khi chạy bên ngoài)</summary>
             <div class="pt-2 space-y-2">
+              <label class="block text-[10px] font-bold text-emerald-900">1. URL Google Sheet (Apps Script doPost + doGet):</label>
               <input id="cloudWebhookVaultInput" value="${savedHookVault}" onchange="localStorage.setItem('${STORAGE_KEY_WEBHOOK}', this.value.trim())" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-1.5 border border-emerald-300 rounded-lg bg-white text-[11px]" />
               <button onclick="copyCloudSyncAppsScript()" class="px-3 py-1.5 rounded-lg bg-white border border-emerald-400 text-emerald-900 font-bold hover:bg-emerald-100 text-[11px]">
                 📋 Copy mã Apps Script (doPost + doGet)
+              </button>
+              <label class="block text-[10px] font-bold text-emerald-900 pt-1">2. Cấu hình Firebase riêng (JSON — để đồng bộ thời gian thực trên Vercel/web ngoài):</label>
+              <textarea id="customFirebaseConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-1.5 border border-emerald-300 rounded-lg bg-white text-[11px] font-mono">${localStorage.getItem('geo_exam_pro_custom_firebase') || ''}</textarea>
+              <button type="button" onclick="saveAndConnectCustomFirebase()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px]">
+                🔌 Lưu & Kết nối Firebase riêng
               </button>
             </div>
           </details>
@@ -2062,12 +2085,36 @@
       });
       if (!started) {
         realtimeSyncEnabled = false;
-        showToast('Chưa sẵn sàng kết nối Firebase — vui lòng thử lại sau vài giây.', 'warn');
+        showToast('Chưa có kết nối Firebase (khi chạy bên ngoài cần dán Firebase Config ở Cài đặt nâng cao trong Tab 6).', 'warn');
         return;
       }
       renderAllTeacherViews();
       scheduleRealtimePush();
       showToast(`Đã BẬT đồng bộ thời gian thực theo mã "${key}"!`, 'success');
+    }
+
+    async function saveAndConnectCustomFirebase() {
+      const raw = (document.getElementById('customFirebaseConfigInput')?.value || '').trim();
+      if (!raw) {
+        localStorage.removeItem('geo_exam_pro_custom_firebase');
+        showToast('Đã xóa cấu hình Firebase riêng.', 'warn');
+        return;
+      }
+      try {
+        JSON.parse(raw);
+      } catch (e) {
+        showToast('Cấu hình Firebase không phải JSON hợp lệ!', 'error');
+        return;
+      }
+      localStorage.setItem('geo_exam_pro_custom_firebase', raw);
+      if (typeof window.reinitCustomFirebase === 'function') {
+        const ok = await window.reinitCustomFirebase();
+        if (ok) {
+          showToast('Đã kết nối Firebase riêng thành công! Giờ thầy/cô có thể bật Đồng bộ thời gian thực.', 'success');
+        } else {
+          showToast('Không kết nối được Firebase! Hãy kiểm tra lại JSON và bật Anonymous Auth trên Firebase.', 'error');
+        }
+      }
     }
 
     const _origRenderAllTeacherViews = window.renderAllTeacherViews;
