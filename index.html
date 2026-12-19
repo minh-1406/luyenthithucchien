@@ -357,6 +357,7 @@
     let examVariants = {};
     let onlineSubmissionsList = [];
     let savedClassesVault = [];
+    let showWebhookGuide = true;
     let onlineExamConfig = {
       webhookUrl: localStorage.getItem('geo_exam_webhook_url') || ''
     };
@@ -1037,19 +1038,39 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
         if (val && ans && val === ans) score3 += 0.25;
       });
       const totalScore = (correct1 * 0.25 + score3).toFixed(2);
+      const statusText = isCheatLock ? 'Vi phạm chống gian lận' : 'Hợp lệ';
+      const stName = currentStudentInfo.name || 'Thí sinh tự do';
+      const stClass = currentStudentInfo.className || 'Chưa nhập lớp';
+      const zaloCode = `GEO-RES-${stName}|${stClass}|${activeCode}|${totalScore}|${statusText}`;
       const banner = document.getElementById('warriorResultBanner');
-      const includeExp = document.getElementById('includeDetailedExplanation')?.checked !== false;
-      const expHtml = includeExp ? `
-        <div class="mt-3 pt-3 border-t border-slate-200/80 space-y-2 text-left text-slate-800 font-normal">
-          <div class="font-black text-ocean-800"><i class="fa-solid fa-lightbulb mr-1"></i>LỜI GIẢI CHI TIẾT CHUẨN XÁC:</div>
-          ${(v.part1 || []).map((q, i) => `<div><strong>P.I Câu ${i + 1} (${['A','B','C','D'][q.answer] || 'A'}):</strong> ${escapeHtml(q.explanation || 'Bám sát kiến thức chuẩn SGK Địa lí 12 / nguồn uy tín.')}</div>`).join('')}
-          ${(v.part3 || []).map((q, i) => `<div><strong>P.III Câu ${i + 1} (${escapeHtml(q.answer)} ${escapeHtml(q.unit || '')}):</strong> ${escapeHtml(q.explanation || 'Thực hiện phép tính theo số liệu đã cho.')}</div>`).join('')}
-        </div>` : '';
-      const studentTag = currentStudentInfo.name ? ` • Thí sinh: <strong>${escapeHtml(currentStudentInfo.name)} (${escapeHtml(currentStudentInfo.className)})</strong> • Mã: <strong>${activeCode}</strong>` : '';
-      banner.className = `p-4 rounded-2xl border text-xs font-bold ${isCheatLock ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`;
-      banner.innerHTML = (isCheatLock
-        ? `🚨 PHÁT HIỆN THOÁT TAB / GIAN LẬN: Hệ thống đã tự động khóa bài và chấm điểm hiện tại: <strong>${totalScore} điểm</strong> (Phần I đúng ${correct1}/${(v.part1||[]).length} câu).${studentTag}`
-        : `✅ Nộp bài thành công! Tổng điểm tạm tính (Phần I + III): <strong>${totalScore} điểm</strong> (Phần I đúng ${correct1}/${(v.part1||[]).length} câu).${studentTag}`) + expHtml;
+      const studentTag = currentStudentInfo.name ? ` • Thí sinh: <strong>${escapeHtml(stName)} (${escapeHtml(stClass)})</strong> • Mã: <strong>${activeCode}</strong>` : '';
+      banner.className = `p-4 rounded-2xl border text-xs font-bold space-y-3 ${isCheatLock ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`;
+      banner.innerHTML = `
+        <div>${isCheatLock
+          ? `🚨 PHÁT HIỆN THOÁT TAB / GIAN LẬN: Hệ thống đã tự động khóa bài và chấm điểm hiện tại: <strong>${totalScore} điểm</strong> (Phần I đúng ${correct1}/${(v.part1||[]).length} câu).${studentTag}`
+          : `✅ Nộp bài thành công! Tổng điểm tạm tính (Phần I + III): <strong>${totalScore} điểm</strong> (Phần I đúng ${correct1}/${(v.part1||[]).length} câu).${studentTag}`}</div>
+        <div class="p-2.5 rounded-xl bg-white/90 border border-slate-200 flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-extrabold text-slate-700"><i class="fa-solid fa-paper-plane text-sky-600 mr-1"></i>Mã gửi Zalo:</span>
+          <input type="text" id="studentZaloResultCode" readonly value="${escapeHtml(zaloCode)}" class="flex-1 min-w-[200px] rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-mono text-slate-900" />
+          <button onclick="copyStudentZaloResultCode()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold">
+            <i class="fa-solid fa-copy mr-1"></i>Copy Điểm Gửi Zalo
+          </button>
+        </div>
+        <div class="text-[11px] font-semibold text-slate-700">📌 Đáp án đúng và lời giải chi tiết đã được hiển thị ngay dưới từng câu hỏi bên dưới.</div>
+      `;
+      renderWarriorExam();
+    }
+
+    function copyStudentZaloResultCode() {
+      const inp = document.getElementById('studentZaloResultCode');
+      if (!inp) return;
+      const ta = document.createElement('textarea');
+      ta.value = inp.value;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Đã copy mã điểm! Hãy dán gửi vào nhóm Zalo lớp.', 'success');
     }
 
     function enterStudentExamFromGate() {
@@ -1376,17 +1397,19 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
       const v = examVariants[activeCode] || parallelExams[activeSourceIndex];
       if (!v) { body.innerHTML = '<div class="text-xs text-slate-500">Chưa có đề thi.</div>'; return; }
       const letters = ['A', 'B', 'C', 'D'];
+      const includeExp = document.getElementById('includeDetailedExplanation')?.checked !== false;
       const p1 = (v.part1 || []).map((q, i) => `
         <div class="p-3 rounded-xl border border-slate-200 space-y-2">
           <div class="text-xs font-extrabold text-slate-900">Câu ${i + 1}: ${escapeHtml(q.question)}</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             ${(q.options || []).map((opt, oi) => `
-              <label class="flex items-start gap-2 p-2 rounded-lg border border-slate-200 hover:bg-sky-50 cursor-pointer text-xs">
+              <label class="flex items-start gap-2 p-2 rounded-lg border ${warriorSubmitted && oi === q.answer ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-sky-50'} cursor-pointer text-xs">
                 <input type="radio" name="w_p1_${i}" value="${oi}" class="mt-0.5 accent-ocean-600" />
                 <span><b>${letters[oi]}.</b> ${escapeHtml(stripOptionPrefix(opt))}</span>
               </label>
             `).join('')}
           </div>
+          ${warriorSubmitted ? `<div class="mt-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900"><strong>Đáp án đúng: ${letters[q.answer] || 'A'}</strong>${includeExp ? ` — ${escapeHtml(q.explanation || 'Bám sát kiến thức chuẩn SGK Địa lí 12 / nguồn uy tín.')}` : ''}</div>` : ''}
         </div>
       `).join('');
 
@@ -1410,6 +1433,7 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
                 </div>
               `).join('')}
             </div>
+            ${warriorSubmitted ? `<div class="mt-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900"><strong>Đáp án đúng:</strong> ${(q.items || []).map((it, ii) => `<span class="mr-3">${['a','b','c','d'][ii]}) <b>${it.answer ? 'Đúng' : 'Sai'}</b></span>`).join('')}</div>` : ''}
           </div>`;
       }).join('');
 
@@ -1420,6 +1444,7 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
             <input type="text" id="w_p3_${i}" placeholder="Nhập đáp án số..." class="w-40 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold" />
             <span class="text-xs text-slate-500 font-semibold">${escapeHtml(q.unit || '')}</span>
           </div>
+          ${warriorSubmitted ? `<div class="mt-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900"><strong>Đáp án đúng: ${escapeHtml(q.answer)} ${escapeHtml(q.unit || '')}</strong>${includeExp ? ` — ${escapeHtml(q.explanation || 'Thực hiện phép tính theo số liệu đã cho.')}` : ''}</div>` : ''}
         </div>
       `).join('');
 
@@ -1565,7 +1590,10 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
-                <div class="font-extrabold text-emerald-900">Thu điểm tự động về Google Sheet (Webhook)</div>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="font-extrabold text-emerald-900">Thu điểm tự động về Google Sheet (Webhook)</div>
+                  <button onclick="showWebhookGuide=!showWebhookGuide;renderAllTeacherViews();" class="text-[10px] font-bold text-emerald-700 underline">${showWebhookGuide ? 'Ẩn hướng dẫn' : 'Xem hướng dẫn'}</button>
+                </div>
                 <input type="text" value="${escapeHtml(onlineExamConfig.webhookUrl)}" onchange="saveOnlineWebhookConfig(this.value)" placeholder="Dán URL Google Apps Script Web App..." class="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px]" />
                 <button onclick="copyWebhookAppsScript()" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold text-[11px]">Copy mã Apps Script (doPost)</button>
               </div>
@@ -1575,6 +1603,26 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
                 <button onclick="parseZaloSubmissions()" class="px-2.5 py-1 rounded-lg bg-ocean-600 text-white font-bold text-[11px]">Tự Động Lọc &amp; Ghi Vào Bảng Điểm</button>
               </div>
             </div>
+            ${showWebhookGuide ? `
+              <div class="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-300 space-y-2 text-[11px]">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold text-emerald-900"><i class="fa-solid fa-circle-info mr-1"></i>Hướng dẫn nhận điểm tự động 100% về Google Sheet:</div>
+                  <button onclick="showWebhookGuide=false;renderAllTeacherViews();" class="font-bold text-emerald-800 hover:underline">Đóng ×</button>
+                </div>
+                <ol class="list-decimal list-inside space-y-1 text-slate-700 font-medium">
+                  <li>Tạo 1 file <strong>Google Sheet</strong> mới → Chọn menu <strong>Tiện ích mở rộng (Extensions)</strong> → <strong>Apps Script</strong>.</li>
+                  <li>Xóa code cũ, dán đoạn mã dưới đây vào rồi bấm biểu tượng <strong>Lưu (Save)</strong>.</li>
+                  <li>Bấm nút <strong>Triển khai (Deploy)</strong> → <strong>Tùy chọn triển khai mới (New deployment)</strong> → chọn loại <strong>Ứng dụng web (Web app)</strong>.</li>
+                  <li>Ở mục <em>Ai có quyền truy cập (Who has access)</em> chọn <strong>Bất kỳ ai (Anyone)</strong> → bấm <strong>Triển khai</strong> và copy đường dẫn URL dán vào ô phía trên.</li>
+                </ol>
+                <pre class="p-2.5 rounded-lg bg-slate-900 text-emerald-300 text-[10px] overflow-x-auto font-mono">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var d = JSON.parse(e.postData.contents);
+  sheet.appendRow([new Date(), d.studentName, d.studentClass, d.examCode, d.p1, d.p2, d.p3, d.totalScore, d.violation]);
+  return ContentService.createTextOutput("OK");
+}</pre>
+              </div>
+            ` : ''}
             <div class="overflow-x-auto">
               <table class="w-full text-xs text-left">
                 <thead class="bg-slate-900 text-white">
