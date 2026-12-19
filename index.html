@@ -518,26 +518,98 @@
 
       const p2Pool = [
         {
-          q: 'Đọc đoạn thông tin sau và chọn Đúng (Đ) hoặc Sai (S) ở mỗi ý a), b), c), d):',
-          passage: 'Thiên nhiên nước ta phân hóa đa dạng theo chiều Bắc - Nam. Phần lãnh thổ phía Bắc (từ dãy Bạch Mã trở ra) có nền khí hậu nhiệt đới ẩm gió mùa có mùa đông lạnh; biên độ nhiệt độ năm lớn. Phần lãnh thổ phía Nam có khí hậu cận xích đạo gió mùa với hai mùa mưa và khô rõ rệt.',
+          q: 'Cho thông tin sau:',
+          passage: 'Thiên nhiên nước ta phân hóa đa dạng theo chiều Bắc - Nam. Phần lãnh thổ phía Bắc (từ dãy Bạch Mã trở ra) có nền khí hậu nhiệt đới ẩm gió mùa có mùa đông lạnh; biên độ nhiệt độ năm lớn. Phần lãnh thổ phía Nam (từ dãy Bạch Mã trở vào) có khí hậu cận xích đạo gió mùa với nền nhiệt cao quanh năm và hai mùa mưa, khô rõ rệt.',
           statements: [
-            { text: 'Ranh giới tự nhiên phân chia miền khí hậu phía Bắc và phía Nam là dãy Bạch Mã.', ans: true },
-            { text: 'Phần lãnh thổ phía Nam có biên độ nhiệt độ năm lớn hơn phía Bắc.', ans: false },
-            { text: 'Mùa đông lạnh ở phía Bắc chịu tác động trực tiếp của gió mùa Đông Bắc.', ans: true },
-            { text: 'Cả hai miền khí hậu đều có nhiệt độ trung bình năm dưới 18°C.', ans: false }
+            { text: 'Ranh giới tự nhiên phân chia phần lãnh thổ phía Bắc và phía Nam là dãy Bạch Mã.', ans: true },
+            { text: 'Phần lãnh thổ phía Nam có biên độ nhiệt độ năm lớn hơn phần lãnh thổ phía Bắc.', ans: false },
+            { text: 'Mùa đông lạnh ở miền Bắc chủ yếu do tác động trực tiếp của gió mùa Đông Bắc.', ans: true },
+            { text: 'Nhiệt độ trung bình năm của cả hai phần lãnh thổ đều thấp hơn 18°C.', ans: false }
           ],
-          explanation: 'Phần phía Bắc có mùa đông lạnh nên biên độ nhiệt năm lớn hơn phía Nam; nhiệt độ trung bình năm của nước ta đều trên 20°C (trừ vùng núi cao).'
+          explanation: 'Phần phía Bắc có mùa đông lạnh do gió mùa Đông Bắc nên biên độ nhiệt năm lớn hơn phía Nam; nền nhiệt trung bình năm trên cả nước đều trên 20°C (trừ vùng núi cao).'
         },
         {
-          q: 'Cho thông tin về dân cư Việt Nam và chọn Đúng (Đ) hoặc Sai (S) ở mỗi ý a), b), c), d):',
-          passage: 'Nước ta có quy mô dân số lớn, cơ cấu dân số vàng nhưng đang bước vào giai đoạn già hóa nhanh. Phân bố dân cư còn chưa hợp lý giữa đồng bằng với trung du miền núi, giữa thành thị với nông thôn.',
+          q: 'Cho bảng số liệu sau:',
+          passage: `<div style="font-style:normal;">
+            <div style="text-align:center;font-weight:bold;margin-bottom:6px;">NHIỆT ĐỘ VÀ LƯỢNG MƯA TRUNG BÌNH THÁNG TẠI MỘT TRẠM KHÍ TƯỢNG Ở NƯỚC TA</div>
+            <table style="width:100%;border-collapse:collapse;font-size:11pt;text-align:center;">
+              <tr style="background:#e2e8f0;font-weight:bold;">
+                <td style="border:1px solid #64748b;padding:4px;">Tháng</td>
+                <td style="border:1px solid #64748b;padding:4px;">1</td>
+                <td style="border:1px solid #64748b;padding:4px;">4</td>
+                <td style="border:1px solid #64748b;padding:4px;">7</td>
+                <td style="border:1px solid #64748b;padding:4px;">10</td>
+                <td style="border:1px solid #64748b;padding:4px;">Cả năm</td>
+              </tr>
+              <tr>
+                <td style="border:1px solid #64748b;padding:4px;font-weight:bold;">Nhiệt độ (°C)</td>
+                <td style="border:1px solid #64748b;padding:4px;">16,4</td>
+                <td style="border:1px solid #64748b;padding:4px;">23,9</td>
+                <td style="border:1px solid #64748b;padding:4px;">29,2</td>
+                <td style="border:1px solid #64748b;padding:4px;">24,6</td>
+                <td style="border:1px solid #64748b;padding:4px;"><b>23,5</b></td>
+              </tr>
+              <tr>
+                <td style="border:1px solid #64748b;padding:4px;font-weight:bold;">Lượng mưa (mm)</td>
+                <td style="border:1px solid #64748b;padding:4px;">18,6</td>
+                <td style="border:1px solid #64748b;padding:4px;">90,1</td>
+                <td style="border:1px solid #64748b;padding:4px;">288,2</td>
+                <td style="border:1px solid #64748b;padding:4px;">130,7</td>
+                <td style="border:1px solid #64748b;padding:4px;"><b>1 676,0</b></td>
+              </tr>
+            </table>
+            <div style="text-align:right;font-size:10pt;font-style:italic;margin-top:4px;">(Nguồn: Số liệu minh họa theo Quy chuẩn khí tượng Việt Nam)</div>
+          </div>`,
           statements: [
-            { text: 'Cơ cấu dân số vàng tạo ra nguồn lao động dồi dào cho phát triển kinh tế.', ans: true },
-            { text: 'Dân cư nước ta tập trung đông nhất ở vùng Trung du và miền núi Bắc Bộ.', ans: false },
-            { text: 'Quá trình già hóa dân số đặt ra thách thức về an sinh xã hội và y tế.', ans: true },
-            { text: 'Phân bố dân cư hiện nay hoàn toàn đồng đều giữa thành thị và nông thôn.', ans: false }
+            { text: 'Biên độ nhiệt độ năm giữa tháng cao nhất và tháng thấp nhất trong bảng số liệu là 12,8°C.', ans: true },
+            { text: 'Trạm khí tượng trên có đặc điểm khí hậu cận xích đạo gió mùa với mùa đông nóng.', ans: false },
+            { text: 'Lượng mưa tập trung cao nhất vào thời kì mùa hạ (tháng 7).', ans: true },
+            { text: 'Tổng lượng mưa cả năm của trạm ở mức thấp (dưới 1 000 mm).', ans: false }
           ],
-          explanation: 'Dân cư tập trung đông nhất ở vùng đồng bằng (nhất là Đồng bằng sông Hồng) và tỉ lệ dân nông thôn vẫn còn cao hơn thành thị.'
+          explanation: 'Biên độ nhiệt = 29,2 - 16,4 = 12,8°C. Tháng 1 có nhiệt độ 16,4°C (mùa đông lạnh) nên thuộc miền khí hậu phía Bắc; tổng lượng mưa cả năm đạt 1 676 mm (mức ẩm dồi dào).'
+        },
+        {
+          q: 'Cho biểu đồ sau:',
+          passage: `<div style="font-style:normal;text-align:center;">
+            <div style="font-weight:bold;margin-bottom:6px;">BIỂU ĐỒ CƠ CẤU GDP PHÂN THEO KHU VỰC KINH TẾ CỦA NƯỚC TA NĂM 2010 VÀ NĂM 2023 (%)</div>
+            <svg viewBox="0 0 420 155" style="max-width:420px;width:100%;height:auto;margin:0 auto;display:block;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:6px;">
+              <!-- Trục & nhãn -->
+              <line x1="40" y1="120" x2="390" y2="120" stroke="#334155" stroke-width="1.5"/>
+              <text x="115" y="138" font-size="11" font-weight="bold" text-anchor="middle" fill="#1e293b">Năm 2010</text>
+              <text x="295" y="138" font-size="11" font-weight="bold" text-anchor="middle" fill="#1e293b">Năm 2023</text>
+              <!-- Cột năm 2010: NN 18.4, CN 33.0, DV 48.6 -->
+              <rect x="65" y="96" width="28" height="24" fill="#16a34a"/><text x="79" y="92" font-size="9" text-anchor="middle">18,4</text>
+              <rect x="101" y="77" width="28" height="43" fill="#2563eb"/><text x="115" y="73" font-size="9" text-anchor="middle">33,0</text>
+              <rect x="137" y="57" width="28" height="63" fill="#f59e0b"/><text x="151" y="53" font-size="9" text-anchor="middle">48,6</text>
+              <!-- Cột năm 2023: NN 11.9, CN 37.1, DV 51.0 -->
+              <rect x="245" y="104" width="28" height="16" fill="#16a34a"/><text x="259" y="100" font-size="9" text-anchor="middle">11,9</text>
+              <rect x="281" y="72" width="28" height="48" fill="#2563eb"/><text x="295" y="68" font-size="9" text-anchor="middle">37,1</text>
+              <rect x="317" y="54" width="28" height="66" fill="#f59e0b"/><text x="331" y="50" font-size="9" text-anchor="middle">51,0</text>
+              <!-- Chú giải -->
+              <rect x="45" y="10" width="10" height="10" fill="#16a34a"/><text x="60" y="19" font-size="9.5" fill="#1e293b">Nông, lâm, thủy sản</text>
+              <rect x="165" y="10" width="10" height="10" fill="#2563eb"/><text x="180" y="19" font-size="9.5" fill="#1e293b">Công nghiệp - XD</text>
+              <rect x="275" y="10" width="10" height="10" fill="#f59e0b"/><text x="290" y="19" font-size="9.5" fill="#1e293b">Dịch vụ</text>
+            </svg>
+            <div style="text-align:right;font-size:10pt;font-style:italic;margin-top:4px;">(Nguồn: Tổng cục Thống kê - số liệu minh họa đã xử lí)</div>
+          </div>`,
+          statements: [
+            { text: 'Tỉ trọng khu vực nông, lâm nghiệp và thủy sản có xu hướng giảm từ năm 2010 đến năm 2023.', ans: true },
+            { text: 'Tỉ trọng khu vực dịch vụ tăng thêm 2,4% trong giai đoạn 2010 - 2023.', ans: true },
+            { text: 'Năm 2023, công nghiệp và xây dựng là khu vực chiếm tỉ trọng cao nhất trong cơ cấu GDP.', ans: false },
+            { text: 'Sự chuyển dịch cơ cấu GDP trên phản ánh đúng hướng công nghiệp hóa, hiện đại hóa đất nước.', ans: true }
+          ],
+          explanation: 'Từ biểu đồ: Nông nghiệp giảm từ 18,4% xuống 11,9%; Dịch vụ tăng từ 48,6% lên 51,0% (+2,4%) và là khu vực chiếm tỉ trọng cao nhất năm 2023.'
+        },
+        {
+          q: 'Cho thông tin sau:',
+          passage: 'Nước ta có quy mô dân số lớn, cơ cấu dân số vàng nhưng đang bước vào giai đoạn già hóa nhanh. Phân bố dân cư còn chưa hợp lý giữa đồng bằng với trung du miền núi, giữa thành thị với nông thôn. Nguồn lao động dồi dào nhưng tỉ lệ lao động qua đào tạo có bằng cấp, chứng chỉ cần tiếp tục nâng cao.',
+          statements: [
+            { text: 'Cơ cấu dân số vàng mang lại lợi thế về nguồn lao động dồi dào cho phát triển kinh tế.', ans: true },
+            { text: 'Dân cư nước ta tập trung đông nhất ở vùng Trung du và miền núi Bắc Bộ.', ans: false },
+            { text: 'Quá trình già hóa dân số đặt ra yêu cầu phát triển hệ thống y tế và an sinh xã hội.', ans: true },
+            { text: 'Nâng cao chất lượng lao động là giải pháp then chốt để tăng năng suất lao động.', ans: true }
+          ],
+          explanation: 'Dân cư nước ta tập trung đông nhất ở các vùng đồng bằng (nhất là Đồng bằng sông Hồng), không phải ở vùng núi phía Bắc.'
         }
       ];
 
@@ -898,9 +970,12 @@
               <li>Dán đoạn mã ngắn sau vào và bấm <b>Triển khai (Deploy) → Ứng dụng web (Web app) → Quyền truy cập: Bất kỳ ai (Anyone)</b> rồi dán URL vào ô phía trên:</li>
             </ol>
             <pre class="bg-[#0f172a] text-emerald-300 p-3 rounded-lg overflow-x-auto text-[11px] font-mono leading-relaxed">function doPost(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('DiemThi') || SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['Thời gian', 'Họ tên', 'Lớp', 'Nguồn đề', 'Mã đề', 'Điểm P1', 'Điểm P2', 'Điểm P3', 'Tổng điểm', 'Trạng thái', 'Bài làm P1', 'Bài làm P2', 'Bài làm P3']);
+  }
   var d = JSON.parse(e.postData.contents);
-  sheet.appendRow([new Date(), d.studentName, d.studentClass, d.examCode, d.p1, d.p2, d.p3, d.totalScore, d.violation]);
+  sheet.appendRow([new Date(), d.studentName, d.studentClass, d.examSource, d.examCode, d.p1, d.p2, d.p3, d.totalScore, d.violation, d.p1Answers, d.p2Answers, d.p3Answers]);
   return ContentService.createTextOutput("OK");
 }</pre>
           </div>
@@ -1264,33 +1339,41 @@
       if (warriorSubmitted) return;
       warriorSubmitted = true;
       stopAntiCheat();
-
       const exam = parallelExams[activeSourceIndex];
-      let earned = 0, total = 0;
-      exam.p1.forEach((q, i) => { total += 1; if (studentAnswers.p1[i] === q.ans) earned += 1; });
-      exam.p2.forEach((q, i) => {
-        q.statements.forEach((s, si) => {
-          total += 0.25;
-          if (studentAnswers.p2[`${i}_${si}`] === s.ans) earned += 0.25;
-        });
-      });
-      exam.p3.forEach((q, i) => {
-        total += 1;
-        if (String(studentAnswers.p3[i] || '').trim() === String(q.ans).trim()) earned += 1;
-      });
-      const score = total > 0 ? ((earned / total) * 10).toFixed(2) : '0.00';
-      const status = isViolation ? `Khóa bài (${reason})` : 'Hoàn thành';
-      const zaloCode = `GEO-RES-${warriorStudentName}|${warriorStudentClass}|${activeVariantCode}|${score}|${status}`;
+      if (!exam) return;
 
-      // Tính điểm từng phần để gửi về Google Sheet
+      // Tính điểm từng phần & thu thập toàn bộ bài làm chi tiết để gửi về Google Sheet
       let p1Score = 0, p2Score = 0, p3Score = 0;
-      exam.p1.forEach((q, i) => { if (studentAnswers.p1[i] === q.ans) p1Score += 1; });
-      exam.p2.forEach((q, i) => {
-        q.statements.forEach((s, si) => { if (studentAnswers.p2[`${i}_${si}`] === s.ans) p2Score += 0.25; });
-      });
-      exam.p3.forEach((q, i) => {
-        if (String(studentAnswers.p3[i] || '').trim() === String(q.ans).trim()) p3Score += 1;
-      });
+      const p1Details = exam.p1.map((q, i) => {
+        const picked = studentAnswers.p1[i];
+        const pickedLabel = picked !== undefined ? 'ABCD'[picked] : 'Bỏ trống';
+        const isOk = picked === q.ans;
+        if (isOk) p1Score += 1;
+        return `C${i + 1}:${pickedLabel}${isOk ? '(✓)' : '(✗)'}`;
+      }).join(', ');
+
+      const p2Details = exam.p2.map((q, i) => {
+        const stList = q.statements.map((s, si) => {
+          const val = studentAnswers.p2[`${i}_${si}`];
+          const valLabel = val === true ? 'Đ' : val === false ? 'S' : '-';
+          const isOk = val === s.ans;
+          if (isOk) p2Score += 0.25;
+          return `${'abcd'[si]}:${valLabel}${isOk ? '✓' : '✗'}`;
+        }).join(' ');
+        return `C${i + 1}[${stList}]`;
+      }).join('; ');
+
+      const p3Details = exam.p3.map((q, i) => {
+        const val = String(studentAnswers.p3[i] || '').trim();
+        const isOk = val === String(q.ans).trim();
+        if (isOk) p3Score += 1;
+        return `C${i + 1}:${val || 'Trống'}${isOk ? '(✓)' : '(✗)'}`;
+      }).join(', ');
+
+      const maxPts = Math.max(1, exam.p1.length + exam.p2.length + exam.p3.length);
+      const score = (((p1Score + p2Score + p3Score) / maxPts) * 10).toFixed(2);
+      const status = isViolation ? (reason || 'Vi phạm quy chế') : (reason || 'Đã nộp bài');
+      const zaloCode = `GEO-RES-${warriorStudentName}|${warriorStudentClass}|${activeVariantCode}|${score}|${status}`;
 
       const submittedAt = new Date().toLocaleString('vi-VN');
       submissions.unshift({
@@ -1306,7 +1389,7 @@
       });
       localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(submissions));
 
-      // Gửi điểm tự động về Google Sheet (Webhook)
+      // Gửi điểm & toàn bộ bài làm chi tiết tự động về Google Sheet (Webhook)
       const hook = (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
       if (hook) {
         fetch(hook, {
@@ -1316,15 +1399,19 @@
           body: JSON.stringify({
             studentName: warriorStudentName,
             studentClass: warriorStudentClass,
+            examSource: exam.sourceName || '',
             examCode: activeVariantCode,
             p1: p1Score,
             p2: p2Score.toFixed(2),
             p3: p3Score,
             totalScore: score,
-            violation: status
+            violation: status,
+            p1Answers: p1Details,
+            p2Answers: p2Details,
+            p3Answers: p3Details
           })
         }).then(() => {
-          showToast('Đã gửi điểm tự động về Google Sheet!', 'success');
+          showToast('Đã gửi điểm & toàn bộ bài làm chi tiết về Google Sheet!', 'success');
         }).catch(() => {
           showToast('Chưa gửi được về Google Sheet — hãy copy mã Zalo!', 'warn');
         });
@@ -1378,7 +1465,10 @@
     return ContentService.createTextOutput(JSON.stringify({status:'ok'})).setMimeType(ContentService.MimeType.JSON);
   }
   var sheet = ss.getSheetByName('DiemThi') || ss.getSheets()[0];
-  sheet.appendRow([new Date(), d.studentName, d.studentClass, d.examCode, d.p1, d.p2, d.p3, d.totalScore, d.violation]);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['Thời gian', 'Họ tên', 'Lớp', 'Nguồn đề', 'Mã đề', 'Điểm P1', 'Điểm P2', 'Điểm P3', 'Tổng điểm', 'Trạng thái', 'Bài làm P1', 'Bài làm P2', 'Bài làm P3']);
+  }
+  sheet.appendRow([new Date(), d.studentName, d.studentClass, d.examSource, d.examCode, d.p1, d.p2, d.p3, d.totalScore, d.violation, d.p1Answers, d.p2Answers, d.p3Answers]);
   return ContentService.createTextOutput('OK');
 }
 
