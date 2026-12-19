@@ -646,7 +646,8 @@
       try {
         const newExams = [];
         for (let idx = 0; idx < targetCount; idx++) {
-          const label = classes[idx] ? classes[idx] : `Nguồn ${idx + 1}`;
+          const className = classes[idx] || (classes.length === 1 ? classes[0] : '');
+          const label = className ? `Nguồn ${idx + 1} - ${className}` : `Nguồn ${idx + 1}`;
           const phaseDirective = phase === 'pretest'
             ? `\nMỤC TIÊU ĐẶC BIỆT (TEST ĐẦU VÀO - ĐÁNH GIÁ ĐÚNG THỰC CHẤT & CHỌN CHIẾN BINH XUẤT SẮC):
 - Thiết kế đề theo cấu trúc phân tầng sắc bén (khoảng 30% NB - 40% TH - 30% VD/VDC), nhưng QUAN TRỌNG NHẤT là ĐO ĐÚNG THỰC LỰC (chống học vẹt, chống đoán mò, chống mẹo làm bài).
@@ -889,11 +890,25 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
 
           <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h4 class="text-xs font-extrabold text-sky-950"><i class="fa-solid fa-link mr-1.5"></i>Link Web Thi Trực Tuyến Gửi Học Sinh (Mỗi lớp 1 link &amp; 1 đề riêng):</h4>
-              <button onclick="copyAllClassLinks()" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold">
-                <i class="fa-solid fa-list-check mr-1"></i>Sao Chép Tất Cả Link Các Lớp
-              </button>
+              <h4 class="text-xs font-extrabold text-sky-950"><i class="fa-solid fa-link mr-1.5"></i>Link Web Thi Trực Tuyến Gửi Học Sinh:</h4>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="copyAllSourcesMergedLink()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-sm">
+                  <i class="fa-solid fa-shuffle mr-1"></i>Copy 1 Link Gộp Tất Cả Nguồn (${parallelExams.length * getCodesPerSource()} mã)
+                </button>
+                <button onclick="copyAllClassLinks()" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold">
+                  <i class="fa-solid fa-list-check mr-1"></i>Sao Chép Tất Cả Link Riêng
+                </button>
+              </div>
             </div>
+            ${parallelExams.length > 1 ? `
+              <div class="flex flex-wrap items-center gap-2 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-300 text-xs">
+                <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-extrabold whitespace-nowrap">1 Link Gộp (Ngẫu nhiên)</span>
+                <input type="text" readonly value="${escapeHtml(buildAllSourcesMergedUrl())}" class="flex-1 min-w-[180px] text-[11px] font-mono text-slate-700 bg-white border border-emerald-200 rounded px-2 py-1" />
+                <button onclick="copyAllSourcesMergedLink()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap">
+                  <i class="fa-solid fa-copy mr-1"></i>Copy
+                </button>
+              </div>
+            ` : ''}
             <div class="space-y-2">
               ${parallelExams.map((ex, i) => {
                 const fullLink = buildShareableOnlineUrl(i);
@@ -982,36 +997,75 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
           </div>
         `;
       }
-    }
 
-    // ====== TABS & MODES ======
-    function switchTeacherTab(name) {
-      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
-      document.querySelectorAll('.tab-btn').forEach(el => {
-        el.className = 'tab-btn px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200';
-      });
-      const panel = document.getElementById('tabContent-' + name);
-      const btn = document.getElementById('tabBtn-' + name);
-      if (panel) panel.classList.remove('hidden');
-      if (btn) btn.className = 'tab-btn px-3 py-2 rounded-xl text-xs font-extrabold bg-ocean-600 text-white';
-    }
+      // 6. Vault & Cloud Sync Tab
+      const vaultEl = document.getElementById('tabContent-vault');
+      if (vaultEl) {
+        vaultEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">KHO LƯU TRỮ ĐỀ, LINK LỚP &amp; ĐỒNG BỘ ĐÁM MÂY</h3>
+              <p class="text-xs text-slate-500">Tự động lưu mỗi khi tạo đề để thầy/cô mở lại, sửa đề hoặc copy lại link bất cứ lúc nào.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="saveCurrentExamsToVault(false)" class="px-3 py-1.5 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-extrabold">
+                <i class="fa-solid fa-floppy-disk mr-1"></i>Lưu đề hiện tại
+              </button>
+              <button onclick="exportWorkspaceBackupJSON()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+                <i class="fa-solid fa-download mr-1"></i>Xuất .JSON
+              </button>
+              <label class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-upload mr-1"></i>Nhập .JSON
+                <input type="file" accept=".json" class="hidden" onchange="importWorkspaceBackupJSON(this.files)" />
+              </label>
+            </div>
+          </div>
 
-    function switchMainMode(mode) {
-      const t = document.getElementById('modeTeacherView');
-      const w = document.getElementById('modeWarriorView');
-      const bt = document.getElementById('btnModeTeacher');
-      const bw = document.getElementById('btnModeWarrior');
-      if (mode === 'warrior') {
-        t.classList.add('hidden');
-        w.classList.remove('hidden');
-        bt.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/20';
-        bw.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-ocean-900 shadow';
-        renderWarriorExam();
-      } else {
-        w.classList.add('hidden');
-        t.classList.remove('hidden');
-        bt.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-ocean-900 shadow';
-        bw.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/20';
+          <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-xs font-extrabold text-sky-950"><i class="fa-solid fa-cloud mr-1.5"></i>Đồng bộ Đám mây Đa Giáo Viên (Google Sheet - Không cần tải .JSON)</h4>
+              ${cloudSyncConfig.lastSyncedAt ? `<span class="text-[10px] font-bold text-emerald-700">Lần cuối: ${escapeHtml(cloudSyncConfig.lastSyncedAt)}</span>` : ''}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <input type="text" id="cloudTeacherCodeInput" value="${escapeHtml(cloudSyncConfig.teacherCode)}" onchange="saveCloudSyncConfig()" placeholder="Mã Giáo viên riêng (VD: gv.lan)" class="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-bold" />
+              <input type="url" id="cloudEndpointUrlInput" value="${escapeHtml(cloudSyncConfig.endpointUrl)}" onchange="saveCloudSyncConfig()" placeholder="URL Google Apps Script dùng chung..." class="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-mono" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="pushWorkspaceToCloud()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+                <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Đẩy lên Đám mây
+              </button>
+              <button onclick="pullWorkspaceFromCloud()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">
+                <i class="fa-solid fa-cloud-arrow-down mr-1"></i>Tải về từ Đám mây
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-xs font-extrabold text-slate-700">DANH SÁCH ĐỀ &amp; LINK ĐÃ LƯU (${savedClassesVault.length}):</h4>
+            ${savedClassesVault.length === 0
+              ? '<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center italic">Chưa có đề nào trong kho. Bấm "Lưu đề hiện tại" hoặc tạo đề mới để tự động lưu.</div>'
+              : savedClassesVault.map((item, idx) => `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <div>
+                    <div class="font-extrabold text-slate-900">${escapeHtml(item.label || 'Đề đã lưu')}</div>
+                    <div class="text-[10.5px] text-slate-500">Lưu lúc: ${escapeHtml(item.savedAt || '')}</div>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button onclick="loadVaultItem(${idx})" class="px-2.5 py-1 rounded-lg bg-ocean-600 hover:bg-ocean-700 text-white font-bold">
+                      <i class="fa-solid fa-folder-open mr-1"></i>Mở lại đề
+                    </button>
+                    <button onclick="copyVaultItemLink(${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+                      <i class="fa-solid fa-link mr-1"></i>Copy Link
+                    </button>
+                    <button onclick="savedClassesVault.splice(${idx},1);persistVaultToBrowser();renderAllTeacherViews();" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold">
+                      Xóa
+                    </button>
+                  </div>
+                </div>
+              `).join('')
+            }
+          </div>
+        `;
       }
     }
 
@@ -1069,6 +1123,24 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
       const ta = document.createElement('textarea');
       ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
       showToast(`Đã sao chép toàn bộ ${parallelExams.length} link thi các lớp!`, 'success');
+    }
+
+    function buildAllSourcesMergedUrl() {
+      const perSrc = getCodesPerSource();
+      const payloadObj = {
+        perSource: perSrc,
+        exams: parallelExams
+      };
+      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
+      return `${location.origin}${location.pathname}#examPool=${payload}`;
+    }
+
+    function copyAllSourcesMergedLink() {
+      const link = buildAllSourcesMergedUrl();
+      const totalCodes = parallelExams.length * getCodesPerSource();
+      const ta = document.createElement('textarea');
+      ta.value = link; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      showToast(`Đã copy 1 link gộp ${parallelExams.length} nguồn × ${getCodesPerSource()} mã = ${totalCodes} mã đề ngẫu nhiên!`, 'success');
     }
 
     function copyWebhookAppsScript() {
@@ -1389,6 +1461,16 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
       showToast(`Đã mở lại đề: ${item.label}`, 'success');
     }
 
+    function copyVaultItemLink(idx) {
+      const item = savedClassesVault[idx];
+      if (!item || !item.exam) return;
+      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(item.exam))));
+      const link = `${location.origin}${location.pathname}#exam=${payload}`;
+      const ta = document.createElement('textarea');
+      ta.value = link; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      showToast(`Đã copy link thi của đề: ${item.label}`, 'success');
+    }
+
     function exportWorkspaceBackupJSON() {
       triggerDownload('geo-exam-backup.json', JSON.stringify({ savedClassesVault, onlineSubmissionsList }, null, 2), 'application/json');
     }
@@ -1545,6 +1627,48 @@ Trả về DUY NHẤT JSON hợp lệ theo cấu trúc:
       const keyInput = document.getElementById('geminiApiKeyInput');
       if (keyInput && customGeminiApiKey) keyInput.value = customGeminiApiKey;
       updateTotalCodesBadge();
+
+      // Tự động nhận diện & phát ngẫu nhiên mã đề khi học sinh mở Link Gộp (#examPool=...) hoặc Link Đơn (#exam=...)
+      const hash = location.hash || '';
+      if (hash.startsWith('#examPool=')) {
+        try {
+          const decoded = decodeURIComponent(escape(atob(hash.slice('#examPool='.length))));
+          const pool = JSON.parse(decoded);
+          if (Array.isArray(pool.exams) && pool.exams.length > 0) {
+            parallelExams = pool.exams;
+            const perSrcInput = document.getElementById('shuffleCodesCount');
+            if (perSrcInput && pool.perSource) perSrcInput.value = pool.perSource;
+            const randSrcIdx = Math.floor(Math.random() * parallelExams.length);
+            activeSourceIndex = randSrcIdx;
+            const codes = getActiveCodesList(randSrcIdx);
+            buildExamVariants();
+            activeCode = codes[Math.floor(Math.random() * codes.length)];
+            renderAllTeacherViews();
+            switchMainMode('warrior');
+            showToast(`Đã phát ngẫu nhiên ${parallelExams[randSrcIdx].label} — Mã đề ${activeCode}!`, 'success');
+            return;
+          }
+        } catch (e) {
+          showToast('Link gộp không hợp lệ hoặc bị cắt ngắn.', 'error');
+        }
+      } else if (hash.startsWith('#exam=')) {
+        try {
+          const decoded = decodeURIComponent(escape(atob(hash.slice('#exam='.length))));
+          const singleExam = JSON.parse(decoded);
+          parallelExams = [singleExam];
+          activeSourceIndex = 0;
+          const codes = getActiveCodesList(0);
+          buildExamVariants();
+          activeCode = codes[Math.floor(Math.random() * codes.length)];
+          renderAllTeacherViews();
+          switchMainMode('warrior');
+          showToast(`Đã phát ngẫu nhiên ${singleExam.label || 'Đề thi'} — Mã đề ${activeCode}!`, 'success');
+          return;
+        } catch (e) {
+          showToast('Link đề thi không hợp lệ.', 'error');
+        }
+      }
+
       parallelExams = [createSampleExam()];
       buildExamVariants();
       renderAllTeacherViews();
