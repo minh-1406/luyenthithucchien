@@ -1669,7 +1669,10 @@
     }
 
     function getShortExamCode() {
-      const clsRaw = (document.getElementById('classNameInput')?.value || 'LOP').trim();
+      const curSourceName = (parallelExams[activeSourceIndex]?.sourceName || '');
+      const parts = curSourceName.split('-');
+      const sourceCls = parts.length > 1 ? parts[parts.length - 1].trim() : '';
+      const clsRaw = (sourceCls || document.getElementById('classNameInput')?.value || 'LOP').trim();
       const clsSlug = clsRaw
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-zA-Z0-9]/g, '')
@@ -1759,6 +1762,7 @@
         className: cls,
         webhookUrl: hook,
         isExamLinkOpen,
+        classLinkStatus: JSON.parse(JSON.stringify(classLinkStatus)),
         examScoring: JSON.parse(JSON.stringify(examScoring)),
         submissions: JSON.parse(JSON.stringify(submissions))
       });
@@ -1776,8 +1780,13 @@
         ? item.activeVariantCode
         : (Object.keys(parallelExams[activeSourceIndex]?.variants || {})[0] || '1001');
 
-      if (typeof item.className === 'string' && document.getElementById('classNameInput')) {
-        document.getElementById('classNameInput').value = item.className;
+      const inferredClass = item.className || (() => {
+        const sn = parallelExams[activeSourceIndex]?.sourceName || '';
+        const p = sn.split('-');
+        return p.length > 1 ? p[p.length - 1].trim() : '';
+      })();
+      if (inferredClass && document.getElementById('classNameInput')) {
+        document.getElementById('classNameInput').value = inferredClass;
       }
       if (typeof item.webhookUrl === 'string') {
         localStorage.setItem(STORAGE_KEY_WEBHOOK, item.webhookUrl);
@@ -1785,6 +1794,10 @@
       if (typeof item.isExamLinkOpen === 'boolean') {
         isExamLinkOpen = item.isExamLinkOpen;
         localStorage.setItem('geo_exam_pro_link_open', String(isExamLinkOpen));
+      }
+      if (item.classLinkStatus && typeof item.classLinkStatus === 'object') {
+        classLinkStatus = JSON.parse(JSON.stringify(item.classLinkStatus));
+        localStorage.setItem('geo_exam_pro_class_links', JSON.stringify(classLinkStatus));
       }
       if (item.examScoring && typeof item.examScoring === 'object') {
         examScoring = { ...examScoring, ...item.examScoring };
@@ -1797,7 +1810,9 @@
 
       updateParallelSelectors();
       renderAllTeacherViews();
-      showToast('Đã mở lại trọn bộ đề thi, link liên quan & bảng điểm từ Kho!');
+      const prev = document.getElementById('shortLinkPreview');
+      if (prev) prev.value = getShortExamDisplayUrl();
+      showToast(`Đã mở lại trọn bộ đề thi, link (${getShortExamCode()}) & bảng điểm từ Kho!`);
     }
 
     function lockStudentOnlyUI() {
