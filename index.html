@@ -1411,8 +1411,6 @@
     };
 
     async function syncLinkStatusToCloud(targetCode) {
-      const hook = (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
-      if (!hook) return;
       const codes = new Set([targetCode || getShortExamCode()]);
       const suffixMatch = (targetCode || getShortExamCode()).match(/(\d+)$/);
       const suffix = suffixMatch ? suffixMatch[1] : '';
@@ -1422,6 +1420,7 @@
           if (slug) codes.add(`GEO-${slug}-${suffix}`);
         });
       }
+      const hook = (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
       const payload = {
         exams: parallelExams,
         webhookUrl: hook,
@@ -1429,6 +1428,18 @@
         classLinks: classLinkStatus,
         scoring: examScoring
       };
+
+      // 1. Lưu trực tiếp lên Firebase geo-exam-pro (mọi máy học sinh đều đọc được ngay)
+      if (typeof window.cloudSaveByTeacherCode === 'function') {
+        for (const code of codes) {
+          try {
+            await window.cloudSaveByTeacherCode('LINK_' + code, payload);
+          } catch (e) {}
+        }
+      }
+
+      // 2. Đồng thời gửi lên Google Sheet nếu thầy/cô có cấu hình Webhook
+      if (!hook) return;
       for (const code of codes) {
         try {
           await fetch(hook, {
@@ -1914,23 +1925,38 @@
 
       if (shortExamCode) {
         lockStudentOnlyUI(shortExamCode);
+        const applyStudentExamData = (d) => {
+          if (!d) return;
+          if (Array.isArray(d)) {
+            parallelExams = d;
+          } else {
+            if (Array.isArray(d.exams)) parallelExams = d.exams;
+            if (d.webhookUrl) embeddedWebhookUrl = String(d.webhookUrl).trim();
+            if (typeof d.isOpen === 'boolean') isExamLinkOpen = d.isOpen;
+            if (d.classLinks && typeof d.classLinks === 'object') classLinkStatus = d.classLinks;
+            if (d.scoring && typeof d.scoring === 'object') examScoring = { ...examScoring, ...d.scoring };
+          }
+          lockStudentOnlyUI(shortExamCode);
+        };
+
+        // 1. Đọc trạng thái khóa & đề thi trực tiếp từ Firebase geo-exam-pro
+        if (typeof window.cloudLoadByTeacherCode === 'function') {
+          try {
+            const fbData = await window.cloudLoadByTeacherCode('LINK_' + shortExamCode);
+            if (fbData) {
+              applyStudentExamData(fbData);
+            }
+          } catch (e) {}
+        }
+
+        // 2. Dự phòng đọc từ Google Sheet nếu có cấu hình localStorage
         const hook = (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
         if (hook) {
           try {
             const res = await fetch(`${hook}?action=load&teacherCode=${encodeURIComponent(shortExamCode)}`);
             const json = await res.json();
             if (json && json.data) {
-              const d = json.data;
-              if (Array.isArray(d)) {
-                parallelExams = d;
-              } else {
-                if (Array.isArray(d.exams)) parallelExams = d.exams;
-                if (d.webhookUrl) embeddedWebhookUrl = String(d.webhookUrl).trim();
-                if (typeof d.isOpen === 'boolean') isExamLinkOpen = d.isOpen;
-                if (d.classLinks && typeof d.classLinks === 'object') classLinkStatus = d.classLinks;
-                if (d.scoring && typeof d.scoring === 'object') examScoring = { ...examScoring, ...d.scoring };
-              }
-              lockStudentOnlyUI(shortExamCode);
+              applyStudentExamData(json.data);
             }
           } catch (e) {
             showToast('Đang tải đề thi...', 'warn');
