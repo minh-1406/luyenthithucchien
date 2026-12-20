@@ -367,15 +367,20 @@
     window.__geoClientId = CLIENT_SESSION_ID;
 
     async function initCloudStorage() {
-      let firebaseConfig = null;
+      let firebaseConfig = {
+        apiKey: "AIzaSyCSEKXS7-tzSAeBM0Yn2TroOkmKUss1eIA",
+        authDomain: "geo-exam-pro.firebaseapp.com",
+        projectId: "geo-exam-pro",
+        storageBucket: "geo-exam-pro.firebasestorage.app",
+        messagingSenderId: "124535200502",
+        appId: "1:124535200502:web:8173577a4be45f528b6ad7"
+      };
       if (typeof __firebase_config !== 'undefined') {
         try { firebaseConfig = JSON.parse(__firebase_config); } catch (e) {}
       }
-      if (!firebaseConfig) {
-        const customRaw = localStorage.getItem('geo_exam_pro_custom_firebase') || '';
-        if (customRaw.trim()) {
-          try { firebaseConfig = JSON.parse(customRaw); } catch (e) {}
-        }
+      const customRaw = localStorage.getItem('geo_exam_pro_custom_firebase') || '';
+      if (customRaw.trim()) {
+        try { firebaseConfig = JSON.parse(customRaw); } catch (e) {}
       }
       if (!firebaseConfig) {
         cloudReady = false;
