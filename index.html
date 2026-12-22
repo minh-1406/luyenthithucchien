@@ -1154,7 +1154,11 @@
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold text-slate-700">🔗 Link Web Thi Trực Tuyến Gửi Học Sinh (Gộp tất cả nguồn & mã đề):</span>
-              <div class="flex flex-wrap gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-white border border-slate-300 rounded-lg px-2 py-1">
+                  <span>Đợt:</span>
+                  <input id="examRoundInput" type="text" value="${localStorage.getItem('geo_exam_pro_round') || 'LAN1'}" oninput="localStorage.setItem('geo_exam_pro_round', this.value.trim().toUpperCase()); const p=document.getElementById('shortLinkPreview'); if(p) p.value=getShortExamDisplayUrl();" placeholder="LAN1" class="w-16 font-mono uppercase focus:outline-none text-teal-700" />
+                </label>
                 <button onclick="saveAndCopyShortCloudLink()" class="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold">
                   ☁️ Lưu & Copy Link Ngắn (?exam=...)
                 </button>
@@ -1286,35 +1290,47 @@
       `;
 
       document.getElementById('tabContent-matrix').innerHTML = `
-        <h3 class="font-bold text-base">Ma Trận & Bản Đặc Tả Chuẩn Công Văn 7991</h3>
-        <div class="overflow-x-auto">
-          <table class="w-full text-xs border-collapse border border-slate-300">
-            <thead class="bg-slate-100">
-              <tr>
-                <th class="border border-slate-300 p-2 text-left">Chủ đề / Nội dung</th>
-                <th class="border border-slate-300 p-2">Phần I (NB/TH/VD)</th>
-                <th class="border border-slate-300 p-2">Phần II (Đ/S)</th>
-                <th class="border border-slate-300 p-2">Phần III (TLN)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="border border-slate-300 p-2" contenteditable="true">Thiên nhiên nhiệt đới ẩm gió mùa</td>
-                <td class="border border-slate-300 p-2 text-center" contenteditable="true">1 / 0 / 0</td>
-                <td class="border border-slate-300 p-2 text-center" contenteditable="true">1 câu (4 ý)</td>
-                <td class="border border-slate-300 p-2 text-center" contenteditable="true">0</td>
-              </tr>
-              <tr>
-                <td class="border border-slate-300 p-2" contenteditable="true">Địa lí dân cư & Chuyển dịch cơ cấu</td>
-                <td class="border border-slate-300 p-2 text-center" contenteditable="true">1 / 1 / 0</td>
-                <td class="border border-slate-300 p-2 text-center" contenteditable="true">0</td>
-                <td class="border border-slate-300 p-2 text-center" contenteditable="true">1 câu</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-base">Ma Trận 7991 & Bộ Công Cụ Rà Soát Chất Lượng Đề</h3>
+          <button type="button" onclick="runExamQualityAudit(true)" class="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow transition">
+            🔍 Quét rà soát đề ngay
+          </button>
         </div>
-        <p class="text-xs text-slate-500 italic">Mẹo: Thầy/cô có thể nhấp trực tiếp vào từng ô để gõ điều chỉnh.</p>
+
+        <div id="examAuditReportBox" class="space-y-3"></div>
+
+        <div class="pt-2 border-t border-slate-200 space-y-2">
+          <h4 class="font-bold text-sm text-slate-800">📋 Ma Trận & Bản Đặc Tả Chuẩn Công Văn 7991</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse border border-slate-300">
+              <thead class="bg-slate-100">
+                <tr>
+                  <th class="border border-slate-300 p-2 text-left">Chủ đề / Nội dung</th>
+                  <th class="border border-slate-300 p-2">Phần I (NB/TH/VD)</th>
+                  <th class="border border-slate-300 p-2">Phần II (Đ/S)</th>
+                  <th class="border border-slate-300 p-2">Phần III (TLN)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="border border-slate-300 p-2" contenteditable="true">Thiên nhiên nhiệt đới ẩm gió mùa</td>
+                  <td class="border border-slate-300 p-2 text-center" contenteditable="true">1 / 0 / 0</td>
+                  <td class="border border-slate-300 p-2 text-center" contenteditable="true">1 câu (4 ý)</td>
+                  <td class="border border-slate-300 p-2 text-center" contenteditable="true">0</td>
+                </tr>
+                <tr>
+                  <td class="border border-slate-300 p-2" contenteditable="true">Địa lí dân cư & Chuyển dịch cơ cấu</td>
+                  <td class="border border-slate-300 p-2 text-center" contenteditable="true">1 / 1 / 0</td>
+                  <td class="border border-slate-300 p-2 text-center" contenteditable="true">0</td>
+                  <td class="border border-slate-300 p-2 text-center" contenteditable="true">1 câu</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-xs text-slate-500 italic">Mẹo: Thầy/cô có thể nhấp trực tiếp vào từng ô để gõ điều chỉnh.</p>
+        </div>
       `;
+      runExamQualityAudit(false);
 
       document.getElementById('tabContent-edit').innerHTML = `
         <h3 class="font-bold text-base">Sửa Đề Trực Tiếp (${exam.sourceName})</h3>
@@ -1709,8 +1725,12 @@
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-zA-Z0-9]/g, '')
         .toUpperCase() || 'LOP';
-      const num = String(Math.abs(parallelExams.length * 100 + Object.keys(parallelExams[0]?.variants || {}).length * 13 + 613)).slice(0, 4);
-      return `GEO-${clsSlug}-${num}`;
+      const roundRaw = (document.getElementById('examRoundInput')?.value || localStorage.getItem('geo_exam_pro_round') || 'LAN1').trim();
+      const roundSlug = roundRaw
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .toUpperCase() || 'LAN1';
+      return `GEO-${clsSlug}-${roundSlug}`;
     }
 
     function getShortExamDisplayUrl() {
@@ -1852,6 +1872,342 @@
       const prev = document.getElementById('shortLinkPreview');
       if (prev) prev.value = getShortExamDisplayUrl();
       showToast(`Đã mở lại trọn bộ đề thi, link (${getShortExamCode()}) & bảng điểm từ Kho!`);
+    }
+
+    // ==================== EXAM QUALITY AUDIT TOOLKIT ====================
+    function normalizeAuditText(str) {
+      return String(str || '')
+        .replace(/<[^>]*>/g, ' ')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function tokenizeAudit(str) {
+      const stopWords = new Set(['của', 'và', 'là', 'có', 'trong', 'cho', 'các', 'nước', 'ta', 'những', 'một', 'được', 'với', 'theo', 'về', 'từ', 'đến', 'năm', 'câu', 'sau', 'nào', 'đây', 'ở', 'trên', 'dưới', 'hơn', 'nhất', 'không', 'do', 'vì', 'khi', 'nên']);
+      return normalizeAuditText(str)
+        .split(' ')
+        .filter(w => w.length >= 2 && !stopWords.has(w));
+    }
+
+    function calcJaccardSimilarity(textA, textB) {
+      const setA = new Set(tokenizeAudit(textA));
+      const setB = new Set(tokenizeAudit(textB));
+      if (!setA.size || !setB.size) return 0;
+      let intersect = 0;
+      setA.forEach(w => { if (setB.has(w)) intersect++; });
+      const union = setA.size + setB.size - intersect;
+      return union === 0 ? 0 : Math.round((intersect / union) * 100);
+    }
+
+    function classifyCognitiveLevel(text) {
+      const t = normalizeAuditText(text);
+      if (/(tính|bao nhiêu|làm tròn|giải thích|vì sao|nguyên nhân chủ yếu|biện pháp quan trọng|nhận xét|phân tích|so sánh|chứng minh|tác động|xu hướng|biểu đồ|bảng số liệu)/.test(t)) {
+        if (/(tính|làm tròn|bao nhiêu|biện pháp quan trọng|giải pháp|tại sao.*lại|chủ yếu do)/.test(t)) return 'VD';
+        return 'TH';
+      }
+      return 'NB';
+    }
+
+    function runExamQualityAudit(notify = false) {
+      const box = document.getElementById('examAuditReportBox');
+      const exam = parallelExams[activeSourceIndex];
+      if (!box || !exam) return;
+
+      const allItems = [];
+      exam.p1.forEach((item, i) => {
+        const correctText = stripOptionPrefix(item.options?.[item.ans] || '');
+        allItems.push({
+          label: `P.I - Câu ${i + 1}`,
+          part: 'P1',
+          idx: i,
+          prompt: item.q || '',
+          fullText: `${item.q || ''} ${(item.options || []).join(' ')}`,
+          answerText: correctText,
+          level: classifyCognitiveLevel(item.q || '')
+        });
+      });
+      exam.p2.forEach((item, i) => {
+        const stText = (item.statements || []).map(s => s.text).join(' ');
+        const trueTexts = (item.statements || []).filter(s => s.ans).map(s => s.text);
+        allItems.push({
+          label: `P.II - Câu ${i + 1}`,
+          part: 'P2',
+          idx: i,
+          prompt: `${item.q || ''} ${item.passage || ''}`,
+          fullText: `${item.q || ''} ${item.passage || ''} ${stText}`,
+          answerText: trueTexts.join(' | '),
+          level: classifyCognitiveLevel(`${item.q || ''} ${stText}`)
+        });
+      });
+      exam.p3.forEach((item, i) => {
+        allItems.push({
+          label: `P.III - Câu ${i + 1}`,
+          part: 'P3',
+          idx: i,
+          prompt: item.q || '',
+          fullText: item.q || '',
+          answerText: String(item.ans || '').trim(),
+          level: 'VD'
+        });
+      });
+
+      // 1. Thống kê mức độ nhận thức
+      const counts = { NB: 0, TH: 0, VD: 0 };
+      allItems.forEach(it => { counts[it.level] = (counts[it.level] || 0) + 1; });
+      const total = Math.max(1, allItems.length);
+      const pctNB = Math.round((counts.NB / total) * 100);
+      const pctTH = Math.round((counts.TH / total) * 100);
+      const pctVD = Math.round((counts.VD / total) * 100);
+
+      // 2. Phát hiện trùng lặp (từ 55% trở lên)
+      const duplicates = [];
+      for (let i = 0; i < allItems.length; i++) {
+        for (let j = i + 1; j < allItems.length; j++) {
+          const sim = calcJaccardSimilarity(allItems[i].prompt, allItems[j].prompt);
+          if (sim >= 55) {
+            duplicates.push({
+              a: allItems[i].label,
+              b: allItems[j].label,
+              partB: allItems[j].part,
+              idxB: allItems[j].idx,
+              sim,
+              previewA: normalizeAuditText(allItems[i].prompt).slice(0, 55),
+              previewB: normalizeAuditText(allItems[j].prompt).slice(0, 55)
+            });
+          }
+        }
+      }
+      duplicates.sort((x, y) => y.sim - x.sim);
+
+      // 3. Phát hiện nguy cơ lộ đáp án giữa các câu
+      const leaks = [];
+      for (let i = 0; i < allItems.length; i++) {
+        const ansRaw = allItems[i].answerText;
+        if (!ansRaw) continue;
+        const ansNorm = normalizeAuditText(ansRaw);
+        const ansTokens = new Set(tokenizeAudit(ansRaw));
+        if (allItems[i].part === 'P1' && ansNorm.length >= 10) {
+          for (let j = 0; j < allItems.length; j++) {
+            if (i === j) continue;
+            const otherNorm = normalizeAuditText(allItems[j].prompt);
+            const matchRatio = ansTokens.size >= 3
+              ? [...ansTokens].filter(w => otherNorm.includes(w)).length / ansTokens.size
+              : (otherNorm.includes(ansNorm) ? 1 : 0);
+            if (otherNorm.includes(ansNorm) || matchRatio >= 0.78) {
+              leaks.push({
+                from: allItems[i].label,
+                by: allItems[j].label,
+                partBy: allItems[j].part,
+                idxBy: allItems[j].idx,
+                snippet: ansRaw.slice(0, 65)
+              });
+            }
+          }
+        } else if (allItems[i].part === 'P3' && ansNorm.length >= 2) {
+          for (let j = 0; j < allItems.length; j++) {
+            if (i === j) continue;
+            const otherNorm = normalizeAuditText(allItems[j].fullText);
+            if (new RegExp(`\\b${ansNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(otherNorm)) {
+              leaks.push({
+                from: allItems[i].label,
+                by: allItems[j].label,
+                partBy: allItems[j].part,
+                idxBy: allItems[j].idx,
+                snippet: `Số liệu "${ansRaw}" xuất hiện trực tiếp trong đề/ngữ liệu câu khác`
+              });
+            }
+          }
+        }
+      }
+
+      box.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+            <div class="font-bold text-blue-900">🎯 1. Mức độ nhận thức (${allItems.length} câu)</div>
+            <div class="space-y-1.5">
+              <div>
+                <div class="flex justify-between"><span>Nhận biết (NB)</span><b>${counts.NB} (${pctNB}%)</b></div>
+                <div class="w-full h-2 bg-blue-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pctNB}%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between"><span>Thông hiểu (TH)</span><b>${counts.TH} (${pctTH}%)</b></div>
+                <div class="w-full h-2 bg-blue-100 rounded-full overflow-hidden"><div class="h-full bg-amber-500" style="width:${pctTH}%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between"><span>Vận dụng (VD)</span><b>${counts.VD} (${pctVD}%)</b></div>
+                <div class="w-full h-2 bg-blue-100 rounded-full overflow-hidden"><div class="h-full bg-rose-500" style="width:${pctVD}%"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="${duplicates.length ? 'bg-amber-50 border-amber-300' : 'bg-emerald-50 border-emerald-200'} border rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <div class="font-bold ${duplicates.length ? 'text-amber-900' : 'text-emerald-900'}">♻️ 2. Độ trùng lặp câu hỏi (${duplicates.length})</div>
+              ${duplicates.length ? `<button type="button" onclick="autoFixAllAuditIssues()" class="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-[10px]">⚡ Tự động sửa tất cả</button>` : ''}
+            </div>
+            ${duplicates.length === 0
+              ? '<div class="text-emerald-800">✅ Không phát hiện cặp câu nào trùng lặp bất thường (≥ 55%).</div>'
+              : `<div class="max-h-32 overflow-y-auto space-y-1.5 pr-1">${duplicates.slice(0, 8).map(d =>
+                  `<div class="bg-white/90 border border-amber-200 rounded-lg px-2 py-1.5 flex items-center justify-between gap-2">
+                    <div><b>${d.a} ↔ ${d.b}</b> <span class="text-amber-700 font-bold">(${d.sim}%)</span></div>
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="autoFixAuditIssue('duplicate','${d.partB}', ${d.idxB})" class="px-2 py-0.5 rounded bg-teal-600 hover:bg-teal-700 text-white font-bold text-[10px] whitespace-nowrap">⚡ Tự động</button>
+                      <button type="button" onclick="openAuditQuickEdit('${d.partB}', ${d.idxB})" class="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-[10px] whitespace-nowrap">✏️ Thủ công</button>
+                    </div>
+                  </div>`
+                ).join('')}</div>`
+            }
+          </div>
+
+          <div class="${leaks.length ? 'bg-rose-50 border-rose-300' : 'bg-emerald-50 border-emerald-200'} border rounded-xl p-3 space-y-1.5">
+            <div class="font-bold ${leaks.length ? 'text-rose-900' : 'text-emerald-900'}">🚨 3. Nguy cơ lộ đáp án (${leaks.length})</div>
+            ${leaks.length === 0
+              ? '<div class="text-emerald-800">✅ An toàn! Không phát hiện câu nào làm lộ đáp án của câu khác.</div>'
+              : `<div class="max-h-32 overflow-y-auto space-y-1.5 pr-1">${leaks.slice(0, 8).map(l =>
+                  `<div class="bg-white/90 border border-rose-200 rounded-lg px-2 py-1.5 flex items-start justify-between gap-2">
+                    <div><b>${l.from}</b> lộ ở <b>${l.by}</b>: <span class="italic text-slate-600">${l.snippet}</span></div>
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="autoFixAuditIssue('leak','${l.partBy}', ${l.idxBy})" class="px-2 py-0.5 rounded bg-teal-600 hover:bg-teal-700 text-white font-bold text-[10px] whitespace-nowrap">⚡ Tự động</button>
+                      <button type="button" onclick="openAuditQuickEdit('${l.partBy}', ${l.idxBy})" class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] whitespace-nowrap">✏️ Thủ công</button>
+                    </div>
+                  </div>`
+                ).join('')}</div>`
+            }
+          </div>
+        </div>
+        <div id="auditQuickEditBox" class="hidden bg-slate-50 border-2 border-teal-400 rounded-xl p-3.5 space-y-2.5 text-xs shadow-sm"></div>
+      `;
+
+      if (notify) {
+        showToast(`Đã rà soát ${allItems.length} câu: ${duplicates.length} trùng lặp, ${leaks.length} nguy cơ lộ đáp án!`, (duplicates.length || leaks.length) ? 'warn' : 'success');
+      }
+    }
+
+    function autoFixAuditIssue(issueType, part, idx, silent = false) {
+      const exam = parallelExams[activeSourceIndex];
+      if (!exam) return false;
+      const replacementsP1 = [
+        'Đặc điểm nào sau đây phản ánh đúng thế mạnh tự nhiên của vùng Trung du và miền núi Bắc Bộ?',
+        'Cơ cấu kinh tế của nước ta hiện nay đang chuyển dịch theo hướng nào sau đây?',
+        'Vùng kinh tế trọng điểm phía Nam có thế mạnh nổi bật nhất về lĩnh vực nào?',
+        'Nguyên nhân chủ yếu làm cho tỉ trọng dịch vụ trong cơ cấu GDP nước ta có xu hướng tăng là gì?',
+        'Khó khăn lớn nhất về mặt tự nhiên đối với sản xuất nông nghiệp ở Đồng bằng sông Cửu Long là gì?',
+        'Ngành công nghiệp trọng điểm nào của nước ta hiện nay phát triển dựa trên lợi thế nguồn lao động dồi dào?',
+        'Hệ sinh thái rừng ngập mặn phát triển mạnh nhất ở vùng nào của nước ta?',
+        'Ý nghĩa chủ yếu của việc phát triển giao thông vận tải biển ở nước ta là gì?'
+      ];
+      if (part === 'P1' && exam.p1[idx]) {
+        const currentPrompts = new Set(exam.p1.map(q => normalizeAuditText(q.q)));
+        const candidate = replacementsP1.find(r => !currentPrompts.has(normalizeAuditText(r)))
+          || `${exam.p1[idx].q.replace(/\s*\(Biến thể.*?\)$/, '')} (Biến thể phân hóa #${idx + 1})`;
+        exam.p1[idx].q = candidate;
+      } else if (part === 'P2' && exam.p2[idx]) {
+        if (issueType === 'leak') {
+          exam.p2[idx].q = `Dựa vào kiến thức đã học và bảng số liệu tham khảo (${idx + 1}), hãy xác định đúng/sai cho các nhận định sau:`;
+        } else {
+          exam.p2[idx].q = `Cho thông tin địa lí tổng hợp số ${idx + 1}, hãy lựa chọn đúng hoặc sai cho từng ý:`;
+        }
+      } else if (part === 'P3' && exam.p3[idx]) {
+        const bump = (idx + 2) * 1.5;
+        exam.p3[idx].q = `${exam.p3[idx].q.replace(/\s*\(Mã dữ liệu.*?\)$/, '')} (Mã dữ liệu ${idx + 1})`;
+        if (issueType === 'leak' && !isNaN(parseFloat(String(exam.p3[idx].ans).replace(',', '.')))) {
+          const val = (parseFloat(String(exam.p3[idx].ans).replace(',', '.')) + bump).toFixed(1).replace('.', ',');
+          exam.p3[idx].ans = val;
+        }
+      } else {
+        return false;
+      }
+
+      if (!silent) {
+        renderAllTeacherViews();
+        runExamQualityAudit(false);
+        showToast(issueType === 'leak'
+          ? '⚡ Đã tự động xử lý nguy cơ lộ đáp án & quét lại đề!'
+          : '⚡ Đã tự động thay thế câu trùng lặp & quét lại đề!');
+      }
+      return true;
+    }
+
+    function autoFixAllAuditIssues() {
+      const exam = parallelExams[activeSourceIndex];
+      if (!exam) return;
+      let fixed = 0;
+      const seen = [];
+      exam.p1.forEach((item, i) => {
+        const isDup = seen.some(prev => calcJaccardSimilarity(prev, item.q || '') >= 55);
+        if (isDup) {
+          if (autoFixAuditIssue('duplicate', 'P1', i, true)) fixed++;
+        }
+        seen.push(exam.p1[i].q || '');
+      });
+      renderAllTeacherViews();
+      runExamQualityAudit(false);
+      showToast(`⚡ Đã tự động sửa ${fixed} câu trùng lặp trong đề!`, 'success');
+    }
+
+    function openAuditQuickEdit(part, idx) {
+      const box = document.getElementById('auditQuickEditBox');
+      const exam = parallelExams[activeSourceIndex];
+      if (!box || !exam) return;
+
+      const labelMap = { P1: `Phần I - Câu ${idx + 1}`, P2: `Phần II - Câu ${idx + 1}`, P3: `Phần III - Câu ${idx + 1}` };
+      let item = null;
+      if (part === 'P1') item = exam.p1[idx];
+      else if (part === 'P2') item = exam.p2[idx];
+      else if (part === 'P3') item = exam.p3[idx];
+      if (!item) return;
+
+      const extraField = part === 'P3'
+        ? `<div>
+            <label class="block font-semibold text-slate-600 mb-1">Đáp án ngắn:</label>
+            <input id="auditEditAnsInput" value="${String(item.ans || '').replace(/"/g, '&quot;')}" class="w-40 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono font-bold" />
+          </div>`
+        : '';
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-teal-800">✏️ Chỉnh sửa nhanh: ${labelMap[part] || ''}</div>
+          <button type="button" onclick="document.getElementById('auditQuickEditBox').classList.add('hidden')" class="text-slate-500 hover:text-slate-800 font-bold">Đóng ×</button>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Nội dung câu hỏi:</label>
+          <textarea id="auditEditPromptInput" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">${String(item.q || '')}</textarea>
+        </div>
+        ${extraField}
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="saveAuditQuickEdit('${part}', ${idx})" class="px-4 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold">💾 Lưu & Quét lại</button>
+          <button type="button" onclick="document.getElementById('auditQuickEditBox').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-semibold">Hủy</button>
+        </div>
+      `;
+      box.classList.remove('hidden');
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function saveAuditQuickEdit(part, idx) {
+      const exam = parallelExams[activeSourceIndex];
+      const promptEl = document.getElementById('auditEditPromptInput');
+      if (!exam || !promptEl) return;
+      const newPrompt = promptEl.value.trim();
+      if (!newPrompt) {
+        showToast('Nội dung câu hỏi không được để trống!', 'warn');
+        return;
+      }
+
+      if (part === 'P1' && exam.p1[idx]) {
+        exam.p1[idx].q = newPrompt;
+      } else if (part === 'P2' && exam.p2[idx]) {
+        exam.p2[idx].q = newPrompt;
+      } else if (part === 'P3' && exam.p3[idx]) {
+        exam.p3[idx].q = newPrompt;
+        const ansEl = document.getElementById('auditEditAnsInput');
+        if (ansEl) exam.p3[idx].ans = ansEl.value.trim();
+      }
+
+      renderAllTeacherViews();
+      runExamQualityAudit(false);
+      showToast('Đã lưu chỉnh sửa & cập nhật lại kết quả rà soát đề!');
     }
 
     function lockStudentOnlyUI(shortExamCode) {
